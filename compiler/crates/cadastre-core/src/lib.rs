@@ -5,6 +5,7 @@
 
 pub mod anonymize;
 pub mod api;
+pub mod audience;
 pub mod check;
 pub mod complete;
 pub mod compose;

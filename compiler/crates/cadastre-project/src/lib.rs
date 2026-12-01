@@ -21,6 +21,15 @@
 //!
 //! [dependencies]
 //! shared = { path = "../acme-shared" }
+//!
+//! [audiences.applications]  # a site per audience (`cadastre site`), each in its folder
+//! title = "Applications and data"
+//! description = "What the business reads"
+//! kinds = ["system", "app", "database", "saas", "data", "team"]  # what it publishes; all without it
+//! hide = ["ip", "url"]     # the keys it does not publish, on any resource or link
+//!
+//! [audiences.everything]
+//! playground = true        # the playground beside the site: only for an audience reading all
 //! ```
 
 use std::collections::BTreeMap;
@@ -48,6 +57,18 @@ pub struct Manifest {
     pub history: bool,
     /// Name → path of the module, relative to the project.
     pub dependencies: BTreeMap<String, String>,
+    /// `[audiences.<name>]`: the audiences the site is published for, in the order written.
+    pub audiences: Vec<AudienceDecl>,
+}
+
+/// An audience of `cadastre.toml`: what its site publishes, and whether the playground is
+/// beside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AudienceDecl {
+    pub audience: cadastre_core::audience::Audience,
+    /// The playground publishes the sources of the project: for an audience reading all of it
+    /// only, where it is published unless `playground = false`.
+    pub playground: bool,
 }
 
 /// A project read: its files, those of its modules after its own.
@@ -93,6 +114,12 @@ impl Project {
     /// The `satellites` of the views that do not write it, from `cadastre.toml`.
     pub fn satellites(&self) -> bool {
         self.manifest.as_ref().is_some_and(|m| m.satellites)
+    }
+
+    /// The audiences the site of the project is published for (`[audiences.<name>]`); none: one
+    /// site, of the whole project.
+    pub fn audiences(&self) -> &[AudienceDecl] {
+        self.manifest.as_ref().map_or(&[], |m| m.audiences.as_slice())
     }
 
     /// Whether the history of the resources is read from git (`[history] git = true`).
@@ -345,10 +372,63 @@ pub fn parse(text: &str) -> Result<Manifest, String> {
                     manifest.dependencies.insert(name.clone(), path.to_owned());
                 }
             }
-            other => return Err(format!("unknown table [{other}]: [project], [render], [history], [dependencies]")),
+            "audiences" => {
+                let audiences = value.as_table().ok_or("[audiences.<name>] is a table")?;
+                for (name, audience) in audiences {
+                    manifest.audiences.push(parse_audience(name, audience)?);
+                }
+            }
+            other => {
+                return Err(format!(
+                    "unknown table [{other}]: [project], [render], [history], [dependencies], [audiences.<name>]"
+                ));
+            }
         }
     }
     Ok(manifest)
+}
+
+/// `[audiences.<name>]`: the name is the folder of its site.
+fn parse_audience(name: &str, value: &toml::Value) -> Result<AudienceDecl, String> {
+    let valid = name.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    if !valid {
+        return Err(format!(
+            "audiences.{name}: the name of an audience is the folder of its site: lowercase letters, digits, - and _"
+        ));
+    }
+    let table = value.as_table().ok_or_else(|| format!("[audiences.{name}] is a table"))?;
+    let mut audience = cadastre_core::audience::Audience { name: name.to_owned(), ..Default::default() };
+    let mut playground = None;
+    for (key, value) in table {
+        let path = format!("audiences.{name}.{key}");
+        match key.as_str() {
+            "title" => audience.title = Some(string(value, &path)?),
+            "description" => audience.description = Some(string(value, &path)?),
+            "kinds" => {
+                let list = value.as_array().ok_or_else(|| format!("{path} is a list of kinds"))?;
+                audience.kinds = Some(list.iter().map(|v| string(v, &path)).collect::<Result<_, _>>()?);
+            }
+            "hide" => {
+                let list = value.as_array().ok_or_else(|| format!("{path} is a list of keys"))?;
+                audience.hide = list.iter().map(|v| string(v, &path)).collect::<Result<_, _>>()?;
+            }
+            "playground" => playground = Some(value.as_bool().ok_or_else(|| format!("{path} is true or false"))?),
+            other => {
+                return Err(format!(
+                    "unknown key audiences.{name}.{other}: title, description, kinds, hide, playground"
+                ));
+            }
+        }
+    }
+    // An audience reading everything, every key of it: the only one the sources may be given to.
+    let whole = audience.kinds.is_none() && audience.hide.is_empty();
+    if !whole && playground == Some(true) {
+        return Err(format!(
+            "audiences.{name}: the playground publishes the sources of the project, kinds and hide leave a part of it out: one or the other"
+        ));
+    }
+    Ok(AudienceDecl { playground: playground.unwrap_or(whole), audience })
 }
 
 fn string(value: &toml::Value, key: &str) -> Result<String, String> {
@@ -405,7 +485,7 @@ mod tests {
         assert!(manifest.strict);
         assert_eq!(
             parse("[projet]\n").unwrap_err(),
-            "unknown table [projet]: [project], [render], [history], [dependencies]"
+            "unknown table [projet]: [project], [render], [history], [dependencies], [audiences.<name>]"
         );
         assert!(parse("[history]\ngit = true\n").unwrap().history);
         assert_eq!(parse("[history]\ngit = 1\n").unwrap_err(), "history.git is true or false");
@@ -428,6 +508,48 @@ satelites = true
             "unknown key render.satelites: satellites"
         );
         assert!(parse("[dependencies]\nx = { git = \"…\" }\n").is_err());
+    }
+
+    #[test]
+    fn audiences() {
+        let manifest = parse(
+            "[audiences.everything]\n\n[audiences.applications]\ntitle = \"Applications\"\ndescription = \"For the business\"\nkinds = [\"app\", \"database\"]\n\n[audiences.plain]\nplayground = false\n",
+        )
+        .unwrap();
+        // In the order written.
+        let names: Vec<&str> = manifest.audiences.iter().map(|a| a.audience.name.as_str()).collect();
+        assert_eq!(names, ["everything", "applications", "plain"]);
+        let applications = &manifest.audiences[1];
+        assert_eq!(applications.audience.title(), "Applications");
+        assert_eq!(applications.audience.description.as_deref(), Some("For the business"));
+        assert_eq!(applications.audience.kinds.as_deref(), Some(&["app".to_owned(), "database".to_owned()][..]));
+        // The playground: beside the site of an audience reading everything, unless it says no.
+        let playgrounds: Vec<bool> = manifest.audiences.iter().map(|a| a.playground).collect();
+        assert_eq!(playgrounds, [true, false, false]);
+        assert_eq!(manifest.audiences[0].audience.title(), "everything");
+        assert!(parse("").unwrap().audiences.is_empty());
+        assert_eq!(
+            parse("[audiences.apps]\nkinds = [\"app\"]\nplayground = true\n").unwrap_err(),
+            "audiences.apps: the playground publishes the sources of the project, kinds and hide leave a part of it out: one or the other"
+        );
+        // The keys an audience does not read: no playground beside it either.
+        let hiding = parse("[audiences.ops]\nhide = [\"ip\", \"url\"]\n").unwrap();
+        assert_eq!(hiding.audiences[0].audience.hide, ["ip", "url"]);
+        assert!(hiding.audiences[0].audience.kinds.is_none() && !hiding.audiences[0].playground);
+        assert!(parse("[audiences.ops]\nhide = [\"ip\"]\nplayground = true\n").is_err());
+        assert_eq!(parse("[audiences.ops]\nhide = \"ip\"\n").unwrap_err(), "audiences.ops.hide is a list of keys");
+        assert_eq!(
+            parse("[audiences.\"Apps/All\"]\n").unwrap_err(),
+            "audiences.Apps/All: the name of an audience is the folder of its site: lowercase letters, digits, - and _"
+        );
+        assert_eq!(
+            parse("[audiences.apps]\nkind = [\"app\"]\n").unwrap_err(),
+            "unknown key audiences.apps.kind: title, description, kinds, hide, playground"
+        );
+        assert_eq!(
+            parse("[audiences.apps]\nkinds = \"app\"\n").unwrap_err(),
+            "audiences.apps.kinds is a list of kinds"
+        );
     }
 
     #[test]

@@ -76,7 +76,7 @@ pub(crate) fn index(compilation: &Compilation, name: &str, playground: bool) -> 
         "version": crate::api::VERSION,
         "cadastre": env!("CARGO_PKG_VERSION"),
         "name": name,
-        "resources": compilation.registry.resources.len(),
+        "resources": compilation.ids().count(),
         "links": compilation.model.link_ends.iter().flatten().count(),
         "views": compilation.plans.views.len(),
         "checks": compilation.plans.checks.len(),
@@ -100,6 +100,14 @@ pub(crate) fn index(compilation: &Compilation, name: &str, playground: bool) -> 
             "agents": { "href": "AGENTS.md", "type": "text/markdown" },
         },
     });
+    // The audience the site is published for: what it holds, and whether that is a part of the
+    // project only (`partial`: what is absent is not published, it may well exist).
+    if let Some(publication) = compilation.audience() {
+        index["audience"] = publication.record();
+        if let Some(links) = index["_links"].as_object_mut() {
+            links.insert("audience".into(), at.api("audience.json"));
+        }
+    }
     // The playground beside the site: the compiler as WebAssembly with the sources of the
     // project, to compute what the files do not hold (the network path between two resources).
     if playground && let Some(links) = index["_links"].as_object_mut() {
@@ -259,7 +267,14 @@ pub(crate) fn kinds(compilation: &Compilation, summaries: &[Value]) -> (Value, V
     }
     let mut list = Vec::new();
     let mut files = Vec::new();
-    for kind in schema.kind_names() {
+    // The kinds an audience reads: that a kind has no resource is said of those only.
+    let published = |kind: &str| {
+        compilation
+            .audience()
+            .and_then(|publication| publication.kinds.as_ref())
+            .is_none_or(|kinds| kinds.contains(kind))
+    };
+    for kind in schema.kind_names().into_iter().filter(|kind| published(kind)) {
         let resources = by_kind.remove(kind).unwrap_or_default();
         let mut entry = json!({
             "kind": kind,
@@ -321,23 +336,28 @@ fn keys(defs: &[AttrDef], builtin: impl Fn(&str) -> bool) -> Value {
 pub(crate) fn schema(compilation: &Compilation) -> Value {
     let schema = &compilation.registry.schema;
     let mut kinds = Map::new();
+    // The schema is that of the project, whoever reads it: a kind an audience does not read is
+    // there, marked `"published": false`, without a file of resources.
+    let audience = compilation.audience().and_then(|publication| publication.kinds.as_ref());
     for name in schema.kind_names() {
         let Some(def) = schema.kind_def(name) else { continue };
         // A key of the language: of the built-in kind, or of the one a kind of the project is like.
         let base = crate::schema::kind_def(schema.like(name).unwrap_or(name));
         let builtin = |key: &str| base.is_some_and(|b| b.attrs.iter().any(|a| a.key == key));
-        kinds.insert(
-            name.to_owned(),
-            json!({
-                "like": schema.like(name),
-                "declared_by": if schema.like(name).is_some() { "project" } else { "language" },
-                "parents": def.parents,
-                "within": def.within,
-                "connector": def.connector,
-                "keys": keys(def.attrs, builtin),
-                "_links": { "resources": { "href": format!("kinds/{}.json", file_name(name)) } },
-            }),
-        );
+        let mut kind = json!({
+            "like": schema.like(name),
+            "declared_by": if schema.like(name).is_some() { "project" } else { "language" },
+            "parents": def.parents,
+            "within": def.within,
+            "connector": def.connector,
+            "keys": keys(def.attrs, builtin),
+        });
+        if audience.is_none_or(|kinds| kinds.contains(name)) {
+            kind["_links"] = json!({ "resources": { "href": format!("kinds/{}.json", file_name(name)) } });
+        } else {
+            kind["published"] = json!(false);
+        }
+        kinds.insert(name.to_owned(), kind);
     }
     let link_builtin = |key: &str| crate::schema::LINK_KEYS.iter().any(|a| a.key == key);
     let layers: Map<String, Value> = schema

@@ -7,8 +7,8 @@
 //! cadastre export archimate | graphml | json [directory] [--out <file>]
 //! cadastre import terraform <state file or directory> [--out <directory>]
 //! cadastre import csv <inventory.csv> [--kind <kind>] [--map <columns>] [--kinds <kinds>] [--out <directory>]
-//! cadastre serve [directory] [--port <port>] [--host <address>] [--playground <directory>] [--title <name>] [--language <code>] [--edit]
-//! cadastre site [directory] --out <directory> [--playground <directory>] [--title <name>] [--language <code>]
+//! cadastre serve [directory] [--port <port>] [--host <address>] [--playground <directory>] [--title <name>] [--language <code>] [--edit] [--audience <name>]
+//! cadastre site [directory] --out <directory> [--playground <directory>] [--title <name>] [--language <code>] [--audience <name>]
 //! cadastre init [directory] [--name <name>]
 //! cadastre lsp
 //! cadastre mcp [directory]
@@ -33,8 +33,8 @@ const USAGE: &str = "usage:
   cadastre import terraform <state file or directory> [--out <directory>]
   cadastre import csv <inventory.csv> [--kind <kind>] [--map <columns>] [--kinds <kinds>] [--out <directory>]
   cadastre anonymize [directory] [--out <directory>]
-  cadastre serve [directory] [--port <port>] [--host <address>] [--playground <directory>] [--title <name>] [--language <code>] [--edit]
-  cadastre site [directory] --out <directory> [--playground <directory>] [--title <name>] [--language <code>]
+  cadastre serve [directory] [--port <port>] [--host <address>] [--playground <directory>] [--title <name>] [--language <code>] [--edit] [--audience <name>]
+  cadastre site [directory] --out <directory> [--playground <directory>] [--title <name>] [--language <code>] [--audience <name>]
   cadastre lsp    (language server for editors, over stdin / stdout)
   cadastre mcp [directory]    (MCP server for AI agents, over stdin / stdout)";
 
@@ -72,6 +72,8 @@ struct Options {
     port: u16,
     /// `serve --edit`: the composer of views writes its views into the files of the project.
     edit: bool,
+    /// `site --audience`, `serve --audience`: the site of one audience of `cadastre.toml`.
+    audience: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -208,6 +210,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
         host: "127.0.0.1".to_owned(),
         port: 8080,
         edit: false,
+        audience: None,
     };
     let mut command = None;
     let mut root = None;
@@ -226,6 +229,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Options, String> {
                 options.playground = Some(PathBuf::from(args.next().ok_or("--playground expects a directory")?))
             }
             "--title" => options.title = Some(args.next().ok_or("--title expects a name")?),
+            "--audience" => options.audience = Some(args.next().ok_or("--audience expects the name of an audience")?),
             "--kind" => options.kind = Some(args.next().ok_or("--kind expects a kind")?),
             "--map" => options.map = args.next().ok_or("--map expects columns: Hostname=name,Adresse IP=ip")?,
             "--kinds" => options.kinds = args.next().ok_or("--kinds expects kinds: Serveur physique=server")?,
@@ -288,9 +292,19 @@ fn publish(options: &Options) -> ExitCode {
         if options.edit && options.host != "127.0.0.1" && options.host != "localhost" {
             eprintln!("warning: --edit with --host {}: whoever reaches the server can change the views", options.host);
         }
-        if let Err(error) =
-            publish::serve(&options.root, &address, playground.as_deref(), &title, language, options.edit)
-        {
+        if options.edit && options.audience.is_some() {
+            eprintln!("--edit writes from the composer of views, in the playground: the site of an audience has none");
+            return ExitCode::from(2);
+        }
+        if let Err(error) = publish::serve(
+            &options.root,
+            &address,
+            playground.as_deref(),
+            &title,
+            language,
+            options.edit,
+            options.audience.as_deref(),
+        ) {
             eprintln!("cannot serve on {address}: {error}");
             return ExitCode::from(2);
         }
@@ -300,11 +314,22 @@ fn publish(options: &Options) -> ExitCode {
         eprintln!("cadastre site expects --out <directory>");
         return ExitCode::from(2);
     };
-    match publish::site(&options.root, out, playground.as_deref(), &title, language) {
-        Ok(paths) => {
-            println!("wrote {} file(s) to {}", paths.len(), out.display());
+    match publish::site(&options.root, out, playground.as_deref(), &title, language, options.audience.as_deref()) {
+        Ok(written) => {
+            for warning in &written.warnings {
+                eprintln!("warning: {warning}");
+            }
+            // What each audience reads, and what is left out of its site: for the author.
+            for line in &written.report {
+                println!("{line}");
+            }
+            println!("wrote {} file(s) to {}", written.files, out.display());
             if playground.is_none() {
                 println!("without the playground: give --playground <directory>, or set CADASTRE_PLAYGROUND");
+            } else if !written.playground {
+                println!(
+                    "without the playground: it publishes the sources of the project, for an audience reading all of it only"
+                );
             }
             ExitCode::SUCCESS
         }

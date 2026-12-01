@@ -44,7 +44,8 @@ pub struct Outcome {
 pub fn outcome(compilation: &Compilation, check: &Check) -> Option<Outcome> {
     let expect = check.expect.as_ref()?;
     check.view.select.as_ref()?;
-    let (registry, model) = (&compilation.registry, &compilation.model);
+    // On the whole project, for the compilation of an audience too: a rule is one of the registry.
+    let (registry, model) = compilation.whole();
     // Warnings of the selection (a filter keeping nothing) are what `expect none` asks for.
     let mut diagnostics = Vec::new();
     // The scenario of the check (`failing`) is that of its selection.

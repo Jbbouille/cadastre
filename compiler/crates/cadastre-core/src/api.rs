@@ -156,7 +156,7 @@ pub fn path(compilation: &Compilation, from: &str, to: &str) -> Value {
             "steps": [], "devices": [], "cables": [], "connectors": [], "internet": [], "resources": {},
         })
     };
-    if compilation.diagnostics.iter().any(|d| d.severity == Severity::Error) {
+    if compilation.has_errors() {
         return failed("the project has errors: fix them first".to_owned());
     }
     let resolve = |name: &str| -> Result<ResourceId, String> {
@@ -306,7 +306,7 @@ pub fn resource(compilation: &Compilation, files: &[SourceFile], id: ResourceId)
 
 /// Every resource, as its short record, in the order of the registry.
 pub fn index(compilation: &Compilation, files: &[SourceFile]) -> Value {
-    Value::Array(compilation.registry.ids().map(|id| summary(compilation, files, id)).collect())
+    Value::Array(compilation.ids().map(|id| summary(compilation, files, id)).collect())
 }
 
 /// Every link of the registry, both ends named.
@@ -344,18 +344,13 @@ pub fn view_summary(files: &[SourceFile], view: &View) -> Value {
 /// A view evaluated: its nodes, frames and edges; `Err` with the errors of the project when
 /// views cannot be evaluated.
 pub fn view(compilation: &Compilation, files: &[SourceFile], view: &View) -> Result<Value, Vec<String>> {
-    let errors: Vec<String> = compilation
-        .diagnostics
-        .iter()
-        .filter(|d| d.severity == Severity::Error)
-        .map(|d| d.render_in(files, compilation.language))
-        .collect();
+    let errors: Vec<String> = compilation.errors().map(|d| d.render_in(files, compilation.language)).collect();
     if !errors.is_empty() {
         return Err(errors);
     }
     let registry = &compilation.registry;
     let mut diagnostics = Vec::new();
-    let graph = crate::view::evaluate(view, registry, &compilation.model, &mut diagnostics);
+    let graph = compilation.evaluate(view, &mut diagnostics);
     let frame_id = |index: usize| -> String {
         let group = &graph.groups[index];
         match (&group.resource, &group.zone, &group.value) {
@@ -456,7 +451,7 @@ pub fn check(compilation: &Compilation, files: &[SourceFile], check: &Check) -> 
         "declared": place(files, check.span),
     });
     let mut record = base;
-    let has_errors = compilation.diagnostics.iter().any(|d| d.severity == Severity::Error);
+    let has_errors = compilation.has_errors();
     let outcome = if has_errors { None } else { crate::rules::outcome(compilation, check) };
     let extra = match (has_errors, outcome) {
         (true, _) => json!({ "result": "not run", "summary": compilation.language.message("the project has errors") }),
@@ -488,7 +483,7 @@ pub fn checks(compilation: &Compilation, files: &[SourceFile]) -> Value {
 pub fn project(compilation: &Compilation, files: &[SourceFile], name: &str) -> Value {
     let registry = &compilation.registry;
     let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
-    for id in registry.ids() {
+    for id in compilation.ids() {
         *kinds.entry(registry.resource(id).kind.as_str()).or_default() += 1;
     }
     let diagnostics: Vec<Value> = compilation
@@ -504,26 +499,52 @@ pub fn project(compilation: &Compilation, files: &[SourceFile], name: &str) -> V
             })
         })
         .collect();
-    json!({
+    // An audience reading a part of the project knows the files something it reads is declared
+    // in, and the names of the modules: not where the rest is written.
+    let partial = compilation.audience().is_some_and(|publication| publication.partial());
+    let (modules, paths): (Vec<Value>, Vec<&String>) = if partial {
+        let published = crate::audience::files_published(compilation);
+        (
+            compilation.modules.iter().map(|m| json!({ "name": m.name, "files": null })).collect(),
+            files.iter().enumerate().filter(|(index, _)| published.contains(index)).map(|(_, f)| &f.path).collect(),
+        )
+    } else {
+        (
+            compilation
+                .modules
+                .iter()
+                .map(|m| json!({ "name": m.name, "files": [m.files.start, m.files.end] }))
+                .collect(),
+            files.iter().map(|f| &f.path).collect(),
+        )
+    };
+    let mut record = json!({
         "format": "cadastre-model",
         "version": VERSION,
         "cadastre": env!("CARGO_PKG_VERSION"),
         "name": name,
-        "resources": registry.resources.len(),
+        // The errors keeping the views from being drawn: the failing checks are not among them.
+        "errors": compilation.errors().count(),
+        "resources": compilation.ids().count(),
         "links": compilation.model.link_ends.iter().flatten().count(),
         "kinds": kinds,
         "views": compilation.plans.views.iter().map(|v| view_summary(files, v)).collect::<Vec<_>>(),
         "checks": checks(compilation, files),
-        "modules": compilation.modules.iter().map(|m| json!({ "name": m.name, "files": [m.files.start, m.files.end] })).collect::<Vec<_>>(),
-        "files": files.iter().map(|f| &f.path).collect::<Vec<_>>(),
+        "modules": modules,
+        "files": paths,
         "diagnostics": diagnostics,
-    })
+    });
+    // The site of an audience says which one, and whether it holds a part of the project only.
+    if let (Some(publication), Value::Object(map)) = (compilation.audience(), &mut record) {
+        map.insert("audience".to_owned(), publication.record());
+    }
+    record
 }
 
 /// The index of the search of the site: id, kind, label and the words to match.
 pub fn search(compilation: &Compilation) -> Value {
     let registry = &compilation.registry;
-    let resources = registry.ids().map(|id| {
+    let resources = compilation.ids().map(|id| {
         let resource = registry.resource(id);
         let mut text = vec![resource.name.clone()];
         text.extend(label(registry, id));
@@ -575,7 +596,7 @@ pub fn document(compilation: &Compilation, files: &[SourceFile], name: &str) -> 
     if let Value::Object(map) = &mut document {
         map.insert(
             "resources".to_owned(),
-            Value::Array(compilation.registry.ids().map(|id| resource(compilation, files, id)).collect()),
+            Value::Array(compilation.ids().map(|id| resource(compilation, files, id)).collect()),
         );
         map.insert("links".to_owned(), links(compilation, files));
     }

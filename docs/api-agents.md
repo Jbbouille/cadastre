@@ -16,6 +16,8 @@ The words:
 - a **reference** is a key naming other resources: `on` (what an app runs on), `owner` (a team), `rack`, `pool`…
 - a **view** is a selection of the facts drawn as a diagram or a table; a **check** is a rule the facts must follow, run like a test.
 
+A site may be published for an **audience**: one of several sites of the same project, each holding what its readers are meant to read (the applications and their data without the servers, for instance). `index.json` then has an `audience`, and when its `partial` is `true` the site holds **a part of the project**: the resources of the kinds it lists (`kinds`; `null`: every kind), the links between them, the views and checks about nothing else, without the keys it hides (`hide`: `["ip", "url"]`). What is absent from such a site is **not published; it may well exist** (§ 6).
+
 ## 2. Five rules
 
 1. **Start from `api/index.json`, and follow its links.** Every file you need is reached from it by the `_links` blocks of the records: never build a path by hand when a link gives it.
@@ -30,6 +32,7 @@ The words:
 |---|---|---|
 | `index.json` | an object: the counts, the version of the compiler (`cadastre`), the links to every file, the templates | start |
 | `project.json` | name, counts by kind, the views and checks with their results, the diagnostics (errors, warnings) | know the project, see whether it compiles |
+| `audience.json` | in the site of an audience only: its `name`, `title`, `description`, `partial`, the `kinds` it publishes (`null`: all) and the keys it does not (`hide`) | know whether the site is the whole project |
 | `schema.json` | every kind with its parents and keys (type, required, list, closed values, the kinds a reference designates), the keys of the links and of each layer | know which keys exist and what they hold, before filtering |
 | `kinds.json` | an object, `kinds`: every kind with its number of resources, and `like`, the kind of the language a kind of the project is made from (`address_group` like `device`) | see what the project describes |
 | `kinds/<kind>.json` | an object: `kind`, `like`, and `resources`, the resources of the kind, each with its keys | filter a kind |
@@ -41,7 +44,7 @@ The words:
 | `checks.json` | an array: each rule with its `name`, `severity`, `message`, `result` (`passed`, `failed`…), and `failing`, what fails it (each an `item` and where it is `declared`) | quality, compliance |
 | `search.json` | the index of the search of the site (resources, views, named links, with their page) | match free text to a resource |
 
-`checks.json` and `search.json` have no `_links`; every other file has. When the project has errors, the views (`views/<name>.json`) are not published; `project.json` lists the errors.
+`checks.json` and `search.json` have no `_links`; every other file has. When the project has errors (`errors` of `project.json`), the views (`views/<name>.json`) are not published; `project.json` lists them among its `diagnostics`. A failing check is not an error of the project: the views are there, and `checks.json` says `failed`.
 
 ## 4. Doing things
 
@@ -163,6 +166,7 @@ Without a JavaScript engine (a Python agent, a shell), the second way is not at 
 - **Do not guess what is not written.** An app without `on` runs nowhere known; a flow without `through` goes through nothing declared; a `found: false` path is not a path. Say what is missing, and what would be needed (the `why` of a path names it).
 - **Names are qualified.** Answer with `label` for people and `id` to be exact: `Accounting ERP (accounting.legacy-erp)`.
 - **Lists are complete.** `resources.json` lists every resource, `links.json` every link: a count from them is the count of the project.
+- **Unless the site is partial.** When `index.json` has `"audience": { "partial": true, … }`, the lists are those of the site, and the rule above on what is not written changes: an app without `on` runs somewhere that is not published here, or nowhere known, and nothing tells which; a flow without `through` may go through devices this site does not name; `failures` and `takes_down` list the published resources only; a kind marked `"published": false` in `schema.json` has resources you are not shown; a key listed in `audience.hide` is absent from every record, whether the resource has it or not. Answer from what is there, say that the site is a part of the project (`audience.title`), and never conclude that something does not exist because it is absent.
 - **The model is read only.** Changing it is editing its `.ca` files, in its Git repository, by its authors.
 
 The detail of every record and field: [docs/api.md](https://github.com/Jbbouille/cadastre/blob/master/docs/api.md). The language itself: [docs/guide.md](https://github.com/Jbbouille/cadastre/blob/master/docs/guide.md).

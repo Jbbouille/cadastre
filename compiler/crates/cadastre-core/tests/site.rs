@@ -301,3 +301,49 @@ view trail {
     let trail: serde_json::Value = serde_json::from_str(&site["api/views/trail.json"]).unwrap();
     assert_eq!(trail["group"], "Processes/Invoicing");
 }
+
+/// A failing check is a rule broken, not a registry that cannot be drawn: its views are
+/// published, and the check says it failed; an error of the registry keeps them out.
+#[test]
+fn a_failing_check_does_not_keep_the_views_from_being_drawn() {
+    let build = |files: &[SourceFile]| -> (cadastre_core::Compilation, HashMap<String, String>) {
+        let c = compile(files);
+        let options = site::Options {
+            name: "Acme",
+            svgs: &Default::default(),
+            elements: &Default::default(),
+            viz: Some("viz.js"),
+            playground: false,
+            language: cadastre_core::Language::En,
+        };
+        let site = site::build(&c, files, &options).into_iter().map(|f| (f.path, f.content)).collect();
+        (c, site)
+    };
+    let mut files = files();
+    files[2].text.push_str("\ncheck versioned {\n  select app where not exists(version)\n  expect none\n}\n");
+    let (c, site) = build(&files);
+    // A diagnostic of severity error, and yet no error of the project.
+    assert!(c.diagnostics.iter().any(|d| d.severity == cadastre_core::Severity::Error));
+    assert!(!c.has_errors());
+    assert!(site.contains_key("api/views/apps.json"));
+    assert!(site["views/apps.html"].contains("text/vnd.graphviz"));
+    assert!(!site["index.html"].contains("the views are not drawn"));
+    let project: serde_json::Value = serde_json::from_str(&site["api/project.json"]).unwrap();
+    assert_eq!(project["errors"], 0);
+    let checks: serde_json::Value = serde_json::from_str(&site["api/checks.json"]).unwrap();
+    let versioned = checks.as_array().unwrap().iter().find(|check| check["name"] == "versioned").unwrap();
+    assert_eq!(versioned["result"], "failed");
+    assert_eq!(versioned["failing"].as_array().unwrap().len(), 2);
+    assert_eq!(checks[0]["result"], "passed");
+    assert!(site["checks.html"].contains("<h2>versioned <span class=\"result\">failed</span></h2>"));
+
+    // An error of the registry: no view, the checks not run.
+    files[0].text.push_str("\napp lost { on: nowhere }\n");
+    let (c, site) = build(&files);
+    assert!(c.has_errors());
+    assert!(!site.contains_key("api/views/apps.json"));
+    assert!(site["index.html"].contains("the views are not drawn"));
+    let project: serde_json::Value = serde_json::from_str(&site["api/project.json"]).unwrap();
+    assert_eq!(project["errors"], 1);
+    assert_eq!(project["checks"][0]["result"], "not run");
+}

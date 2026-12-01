@@ -32,7 +32,7 @@ pub enum Holder {
 }
 
 /// Validation result: resolved references, used afterwards by views.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Model {
     /// (holder, key) → referenced resources.
     pub references: HashMap<(Holder, String), Vec<ResourceId>>,

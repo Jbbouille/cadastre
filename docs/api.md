@@ -19,6 +19,7 @@ api/
   AGENTS.md                     how to read all this, for an AI agent or a script (docs/api-agents.md)
   index.json                    where to start: what the API holds, and a link to each file below
   project.json                  the project: counts, views, checks, modules, diagnostics
+  audience.json                 the audience the site is published for, when it is for one (see below)
   schema.json                   the kinds, their parents and keys, the keys of the links and layers
   kinds.json                    every kind, with its number of resources
   kinds/<kind>.json             the resources of a kind, as short records with their keys
@@ -40,13 +41,34 @@ The API is read by following its links, from `api/index.json`: no path is to be 
 
 | In | `_links` |
 |---|---|
-| `index.json` | `project`, `schema`, `kinds`, `resources`, `links`, `views`, `checks`, `search`, the pages of the site (`site`, `help`), the guide for agents (`agents`, `AGENTS.md`), and with the playground: `playground`, `compiler` (`cadastre.js`), `compiler_module` (`cadastre_wasm.wasm`), `sources` (`playground/project.json`, the sources the compiler reads) and the template `path` (`path.html#from={from}&to={to}`), and templates (`"templated": true`): `resource` (`resources/{id}.json`), `link`, `kind`, `view` |
+| `index.json` | `project`, `schema`, `kinds`, `resources`, `links`, `views`, `checks`, `search`, the pages of the site (`site`, `help`), the guide for agents (`agents`, `AGENTS.md`), `audience` in the site of an audience, and with the playground: `playground`, `compiler` (`cadastre.js`), `compiler_module` (`cadastre_wasm.wasm`), `sources` (`playground/project.json`, the sources the compiler reads) and the template `path` (`path.html#from={from}&to={to}`), and templates (`"templated": true`): `resource` (`resources/{id}.json`), `link`, `kind`, `view` |
 | a resource | `self`, `page` (its HTML page), `kind`, the resources it names (`parent`, `owner`, `operator`, `site`, `system`, `path`, `children`, `hosts`, `members`, `runs_here`, `failures`, `takes_down`), `references` by key (`on`, `pool`, the reference keys of the project), `outgoing` and `incoming` (each link, `with` its other end) |
 | a link | `self`, `page`, `source`, `target`, `carries`, `through` |
 | a view | `self`, `page`; each node to its `resource`, each frame of a resource to it, each edge to its `source`, `target` and `links` |
 | a kind | `self`, `schema` (its entry in `schema.json`); its resources each with `self` |
 
 In a template, `{id}` is a qualified name, `{name}` the name of a view, every character other than a letter, a digit, `.`, `-` and `_` written `_`. The fields of the records are those of the export and of the MCP server: `_links` is added in the files of the site only, and a client of version 2 reading the fields alone reads them as before.
+
+## The site of an audience
+
+A project may be published as several sites, one per **audience** ([audiences.md](audiences.md)): each holds what its readers are meant to read, in a folder of its own, with its own `api/`. Such a site says so, in `index.json` and `project.json` (`audience`) and in `api/audience.json`:
+
+```json
+{ "name": "applications", "title": "Applications and data", "description": "…", "partial": true, "kinds": ["app", "data", "database", "saas", "system", "team"], "hide": ["ip", "url"] }
+```
+
+`partial` is `true` when the site holds a part of the project: the resources of `kinds` (`null`: of every kind), the links between them, the views and the checks about nothing else, without the keys of `hide`. **What is absent from a partial site is not published: it may well exist.** In it:
+
+- the counts (`resources`, `links`, `kinds`) and the lists are those of the site;
+- a key of `hide` is absent from the `attributes` and the `references` of every resource and link, and the views and checks written with it are not published;
+- a key of a resource or of a link designating a resource that is not published is absent from `attributes` and `references`; `site`, `owner`, `hosts`, `members`, `runs_here`, `failures`, `takes_down`, `failure_pairs`, `through` and `through_steps` keep what is published;
+- `schema.json` is that of the project: a kind the site does not publish has `"published": false` and no link to its resources, and `kinds.json` lists the published kinds only;
+- `project.json` has no diagnostics (one, without a place, when the project has errors), lists in `files` the files something published is declared in, and gives the modules without their files;
+- `index.json` has no link to the playground: it is not published with a partial site.
+
+The site of an audience reading everything has `"partial": false`, `"kinds": null` and `"hide": []`, and differs from the site of the project by that block alone. A site published without audiences has no `audience`.
+
+Beside the folders of the sites, `audiences.json` lists the audiences of the project, each with its record and the links to its site (`_links.site`), its API (`_links.api`) and its `audience.json`.
 
 ## Using it
 
@@ -134,6 +156,7 @@ The schema of the project, for a client to know the keys without reading the sou
 {
   "format": "cadastre-model", "version": 2, "cadastre": "0.1.0",
   "name": "acme-is",
+  "errors": 0,
   "resources": 55, "links": 36,
   "kinds": { "app": 12, "database": 4, "server": 9, "site": 3 },
   "views": [{ "name": "flows", "title": "Application flows", "description": "…", "group": "Network", "formats": ["svg"], "declared": "src/views/flows.cav:3:6" }],
@@ -177,11 +200,11 @@ The short record (what `resources.json` and `kinds/<kind>.json` list, with `pare
 - `edges`: `source`, `target`, `relation` (null for a flow), `ports`, `layers`, `carries`, `through`, `through_steps` (the way as steps, each with its variants), `step`, `links` (the `id` of each link the edge draws), `exchange` (`push`, `pull`, `both`, or null), `reversed` (drawn from its target to its source: a `pull` with `orientation: data`);
 - `diagnostics`: the warnings of the evaluation.
 
-A view is not evaluated while the project has errors: the file is then absent from the site, and `project.json` lists the errors.
+A view is not evaluated while the project has errors: the file is then absent from the site, and `project.json` counts them (`errors`) and lists them among its `diagnostics`. A failing check is not one of them, though its diagnostic has the severity of the check (`error` by default): the views are evaluated, and `checks.json` gives it as `failed`.
 
 ## The checks (`checks.json`)
 
-One record per check: `name`, `severity`, `message`, `declared`, `result` (`passed`, `failed`, `cannot be evaluated`, `nothing to run`, `not run` when the project has errors), `summary`, `selected`, `failing` (each with `item` and `declared`).
+One record per check: `name`, `severity`, `message`, `declared`, `result` (`passed`, `failed`, `cannot be evaluated`, `nothing to run`, `not run` when the project has errors other than failing checks), `summary`, `selected`, `failing` (each with `item` and `declared`).
 
 ## Reading it
 

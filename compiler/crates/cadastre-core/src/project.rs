@@ -11,7 +11,7 @@ use crate::source::{FileId, FileRole, SourceFile, Span};
 use crate::syntax;
 
 /// Result of compiling a project.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Compilation {
     pub registry: Registry,
     pub model: Model,
@@ -21,6 +21,9 @@ pub struct Compilation {
     pub modules: Vec<Module>,
     /// The language of what is written for the readers (`Options::language`).
     pub language: crate::i18n::Language,
+    /// What a site publishes of the project for an audience ([`crate::audience::publish`]):
+    /// this compilation then holds what the audience reads, and no more.
+    pub publication: Option<Box<crate::audience::Publication>>,
 }
 
 /// A module of the project (a dependency of its `cadastre.toml`): the files of another project,
@@ -34,6 +37,28 @@ pub struct Module {
 }
 
 impl Compilation {
+    /// The errors of the project: what keeps its views from being evaluated. A failing check is
+    /// not one of them, though its severity is `error`: the registry it judges is valid, and its
+    /// views are drawn.
+    pub fn errors(&self) -> impl Iterator<Item = &Diagnostic> + '_ {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == crate::diagnostic::Severity::Error && !self.is_failing_check(d))
+    }
+
+    pub fn has_errors(&self) -> bool {
+        self.errors().next().is_some()
+    }
+
+    /// Whether a diagnostic is the failure of a check of the project (`rules::run`): at the check,
+    /// saying it failed.
+    fn is_failing_check(&self, diagnostic: &Diagnostic) -> bool {
+        self.plans.checks.iter().any(|check| {
+            diagnostic.spans.first() == Some(&check.span)
+                && diagnostic.message.starts_with(&format!("check {} failed: ", check.name))
+        })
+    }
+
     /// The module a file belongs to; `None` for a file of the project itself.
     pub fn module_of(&self, file: FileId) -> Option<&str> {
         let index = file.0 as usize;
@@ -353,7 +378,7 @@ pub fn drawio(compilation: &Compilation, view: &str, layout: Option<&str>) -> Op
 /// not match the view, the layout of the compiler. `None` for an unknown view.
 pub fn cytoscape(compilation: &Compilation, view: &str, layout: Option<&str>) -> Option<String> {
     let view = compilation.plans.views.iter().find(|v| v.name == view)?;
-    let graph = crate::view::evaluate(view, &compilation.registry, &compilation.model, &mut Vec::new());
+    let graph = compilation.evaluate(view, &mut Vec::new());
     let scene = crate::render::Scene::new(&graph, &compilation.plans, &compilation.registry, &compilation.model)
         .with_language(compilation.language);
     Some(crate::render::cytoscape::cytoscape(&scene, layout))
