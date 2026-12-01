@@ -1,6 +1,10 @@
 //! `cadastre site` and `cadastre serve`: the site of a project for its readers (pages per view
 //! and per resource, indexes, a search, the JSON model under `api/`), with the playground beside
 //! it under `playground/` when one is found, for its authors.
+//!
+//! A project declaring audiences (`[audiences.<name>]` in `cadastre.toml`) is published as a
+//! site per audience, each in the folder of its name, behind a page listing them: the server
+//! that serves the folders says who reads which (`docs/audiences.md`).
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -8,7 +12,9 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use cadastre_core::{Language, Options as CompileOptions, site};
+use cadastre_core::audience::Publication;
+use cadastre_core::{Compilation, Language, Options as CompileOptions, site};
+use cadastre_project::AudienceDecl;
 
 /// The files of the playground the page needs; Graphviz for the browser, when missing, is loaded
 /// from a CDN.
@@ -101,6 +107,7 @@ fn project_json(project: &cadastre_project::Project, title: &str, language: Lang
 /// Every file of the site, by its path from the root of the site: the pages and the API, the
 /// playground with the project when there is one. The diagrams are laid out by Graphviz when it
 /// is installed; otherwise the pages draw them in the browser.
+#[cfg(test)]
 pub fn generate(
     root: &Path,
     title: &str,
@@ -108,7 +115,43 @@ pub fn generate(
     language: Option<Language>,
 ) -> std::io::Result<Vec<(String, Vec<u8>)>> {
     let project = cadastre_project::load(root).map_err(std::io::Error::other)?;
-    generate_with(&project, title, playground, language, false, &mut Drawings::default())
+    generate_with(&project, None, title, playground, language, false, &mut Drawings::default())
+}
+
+/// The project compiled, in the language given or its own.
+fn compile(project: &cadastre_project::Project, language: Option<Language>) -> (Compilation, Language) {
+    let language = language.unwrap_or_else(|| project.language());
+    let (compilation, history) =
+        project.compile(CompileOptions { strict: project.strict(), language, satellites: project.satellites() });
+    for warning in history {
+        eprintln!("warning: {warning}");
+    }
+    (compilation, language)
+}
+
+/// The audience of a project named `name`.
+fn audience<'p>(project: &'p cadastre_project::Project, name: &str) -> std::io::Result<&'p AudienceDecl> {
+    project.audiences().iter().find(|declared| declared.audience.name == name).ok_or_else(|| {
+        let known: Vec<&str> = project.audiences().iter().map(|declared| declared.audience.name.as_str()).collect();
+        std::io::Error::other(match known.is_empty() {
+            true => format!("no audience {name}: cadastre.toml declares none ([audiences.{name}])"),
+            false => format!("no audience {name} in cadastre.toml: {}", known.join(", ")),
+        })
+    })
+}
+
+/// The compilation an audience reads, and the playground beside its site: none for an audience
+/// reading a part of the project (the playground publishes its sources).
+fn published<'a>(
+    project: &cadastre_project::Project,
+    compilation: &Compilation,
+    declared: &AudienceDecl,
+    playground: Option<&'a Path>,
+) -> std::io::Result<(Compilation, Option<&'a Path>)> {
+    let published = cadastre_core::audience::publish(compilation, &project.files, &declared.audience)
+        .map_err(std::io::Error::other)?;
+    let partial = published.audience().is_some_and(Publication::partial);
+    Ok((published, playground.filter(|_| declared.playground && !partial)))
 }
 
 /// The drawings of the DOTs laid out by Graphviz, by DOT: kept by `serve` from one generation
@@ -142,22 +185,39 @@ impl Drawings {
     }
 }
 
-/// [`generate`] for a project loaded, its drawings taken from `drawings` when their DOT is there.
+/// [`generate`] for a project loaded, its drawings taken from `drawings` when their DOT is there;
+/// for an audience of the project when one is named, without the playground then unless the
+/// audience reads everything.
 fn generate_with(
     project: &cadastre_project::Project,
+    audience_name: Option<&str>,
     title: &str,
     playground: Option<&Path>,
     language: Option<Language>,
     edit: bool,
     drawings: &mut Drawings,
 ) -> std::io::Result<Vec<(String, Vec<u8>)>> {
-    let language = language.unwrap_or_else(|| project.language());
-    let (compilation, history) =
-        project.compile(CompileOptions { strict: project.strict(), language, satellites: project.satellites() });
-    for warning in history {
-        eprintln!("warning: {warning}");
+    let (compilation, language) = compile(project, language);
+    match audience_name {
+        Some(name) => {
+            let (compilation, playground) = published(project, &compilation, audience(project, name)?, playground)?;
+            Ok(generate_from(project, &compilation, title, playground, language, edit, drawings))
+        }
+        None => Ok(generate_from(project, &compilation, title, playground, language, edit, drawings)),
     }
-    let dots = site::dots(&compilation);
+}
+
+/// The files of the site of a compilation: that of the project, or of one of its audiences.
+fn generate_from(
+    project: &cadastre_project::Project,
+    compilation: &Compilation,
+    title: &str,
+    playground: Option<&Path>,
+    language: Language,
+    edit: bool,
+    drawings: &mut Drawings,
+) -> Vec<(String, Vec<u8>)> {
+    let dots = site::dots(compilation);
     let laid_out = drawings.svgs(&dots.iter().map(|(_, dot)| dot.as_str()).collect::<Vec<_>>());
     // The views to move by hand: the variant of each diagram laid out again, as JSON.
     let kept: Vec<(&str, &str)> = dots
@@ -170,7 +230,7 @@ fn generate_with(
         .iter()
         .zip(layouts)
         .filter_map(|((view, _), layout)| {
-            Some(((*view).to_owned(), cadastre_core::cytoscape(&compilation, view, Some(&layout?))?))
+            Some(((*view).to_owned(), cadastre_core::cytoscape(compilation, view, Some(&layout?))?))
         })
         .collect();
     let svgs: HashMap<String, String> =
@@ -187,7 +247,7 @@ fn generate_with(
         playground: playground.is_some(),
         language,
     };
-    let mut files: Vec<(String, Vec<u8>)> = site::build(&compilation, &project.files, &options)
+    let mut files: Vec<(String, Vec<u8>)> = site::build(compilation, &project.files, &options)
         .into_iter()
         .map(|f| (f.path, f.content.into_bytes()))
         .collect();
@@ -199,26 +259,167 @@ fn generate_with(
         }
         files.push(("playground/project.json".to_owned(), project_json(project, title, language, edit).into_bytes()));
     }
-    Ok(files)
+    files
 }
 
-/// `cadastre site`: the site in a folder, for any static web server.
+/// What `cadastre site` wrote: how many files, and what it has to say to the author (what each
+/// audience reads, what is left out of its site and why; never written in a site).
+#[derive(Debug, Default)]
+pub struct Written {
+    pub files: usize,
+    /// Whether a site was written with the playground beside it.
+    pub playground: bool,
+    pub report: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// The list of the files `cadastre site` wrote in a folder, kept in it: what the next run
+/// removes when it no longer writes it. A page of a resource an audience no longer reads would
+/// otherwise stay on the server.
+const LISTING: &str = ".cadastre-site";
+
+/// Writes the files of a site in `dir`, and removes those of the previous run that are no longer
+/// written (`folders`: the folders of the sites written beside, each with its own list).
+fn write_tree(
+    dir: &Path,
+    files: Vec<(String, Vec<u8>)>,
+    folders: &[String],
+    written: &mut Written,
+) -> std::io::Result<()> {
+    let listing = dir.join(LISTING);
+    let previous = std::fs::read_to_string(&listing).ok();
+    let mut lines: Vec<String> = folders.iter().map(|folder| format!("{folder}/")).collect();
+    for (path, content) in files {
+        let target = dir.join(&path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&target, content)?;
+        written.files += 1;
+        lines.push(path);
+    }
+    // Only what this command listed, and only inside the folder.
+    let inside = |path: &str| Path::new(path).components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    for old in previous.iter().flat_map(|text| text.lines()).filter(|old| !lines.iter().any(|line| line == old)) {
+        match old.strip_suffix('/') {
+            Some(folder) if inside(folder) => remove_tree(&dir.join(folder)),
+            None if inside(old) => {
+                let _ = std::fs::remove_file(dir.join(old));
+            }
+            _ => {}
+        }
+    }
+    std::fs::write(&listing, lines.join("\n") + "\n")
+}
+
+/// Removes the site written in a folder (an audience that is no longer declared): the files of
+/// its list, and the list.
+fn remove_tree(dir: &Path) {
+    let Ok(text) = std::fs::read_to_string(dir.join(LISTING)) else { return };
+    for line in text.lines().filter(|line| !line.ends_with('/')) {
+        if Path::new(line).components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+            let _ = std::fs::remove_file(dir.join(line));
+        }
+    }
+    let _ = std::fs::remove_file(dir.join(LISTING));
+}
+
+/// What the site of an audience holds of the project, and what it leaves out, for the author.
+fn report(whole: &Compilation, published: &Compilation, lines: &mut Vec<String>) {
+    let Some(publication) = published.audience() else { return };
+    let name = &publication.audience.name;
+    if !publication.partial() {
+        lines.push(format!("{name}: the whole project"));
+        return;
+    }
+    let links = |c: &Compilation| c.model.link_ends.iter().flatten().count();
+    lines.push(format!(
+        "{name}: {} of {} resources, {} of {} links, {} of {} views, {} of {} checks",
+        published.ids().count(),
+        whole.registry.resources.len(),
+        links(published),
+        links(whole),
+        published.plans.views.len(),
+        whole.plans.views.len(),
+        published.plans.checks.len(),
+        whole.plans.checks.len(),
+    ));
+    let withheld = &publication.withheld;
+    if !publication.hide.is_empty() {
+        lines.push(format!("  without the keys: {}", publication.hide.iter().cloned().collect::<Vec<_>>().join(", ")));
+    }
+    for key in &withheld.unused_keys {
+        lines.push(format!("  the key {key} is hidden, and no resource nor link has it"));
+    }
+    for (view, why) in &withheld.views {
+        lines.push(format!("  view {view} is not published: {why}"));
+    }
+    for (check, why) in &withheld.checks {
+        lines.push(format!("  check {check} is not published: {why}"));
+    }
+    if !withheld.within.is_empty() {
+        const LISTED: usize = 5;
+        let more = match withheld.within.len().checked_sub(LISTED) {
+            Some(more) if more > 0 => format!(", … ({more} more)"),
+            _ => String::new(),
+        };
+        lines.push(format!(
+            "  {} resource(s) of a published kind are within a resource that is not published, and are not published either: {}{more}",
+            withheld.within.len(),
+            withheld.within.iter().take(LISTED).cloned().collect::<Vec<_>>().join(", ")
+        ));
+    }
+}
+
+/// `cadastre site`: the site in a folder, for any static web server. For a project declaring
+/// audiences: a site per audience, each in the folder of its name, and a page listing them; with
+/// `only`, the site of that audience alone, in the folder given.
 pub fn site(
     root: &Path,
     out: &Path,
     playground: Option<&Path>,
     title: &str,
     language: Option<Language>,
-) -> std::io::Result<Vec<PathBuf>> {
-    let mut written = Vec::new();
-    for (path, content) in generate(root, title, playground, language)? {
-        let target = out.join(&path);
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(&target, content)?;
-        written.push(target);
+    only: Option<&str>,
+) -> std::io::Result<Written> {
+    let project = cadastre_project::load(root).map_err(std::io::Error::other)?;
+    let (compilation, language) = compile(&project, language);
+    let mut written = Written::default();
+    // A folder holding files this command did not list: nothing says which are of an earlier
+    // site, and a page an audience should no longer read may be among them.
+    if !out.join(LISTING).is_file() && std::fs::read_dir(out).is_ok_and(|mut entries| entries.next().is_some()) {
+        written.warnings.push(format!(
+            "{} is not empty and holds no list of what cadastre site wrote ({LISTING}): what an earlier site left there stays, empty it first",
+            out.display()
+        ));
     }
+    let site_of = |compilation: &Compilation, playground: Option<&Path>, dir: &Path, written: &mut Written| {
+        let files = generate_from(&project, compilation, title, playground, language, false, &mut Drawings::default());
+        written.playground |= playground.is_some();
+        write_tree(dir, files, &[], written)
+    };
+    if let Some(name) = only {
+        let (published, playground) = published(&project, &compilation, audience(&project, name)?, playground)?;
+        report(&compilation, &published, &mut written.report);
+        site_of(&published, playground, out, &mut written)?;
+        return Ok(written);
+    }
+    if project.audiences().is_empty() {
+        site_of(&compilation, playground, out, &mut written)?;
+        return Ok(written);
+    }
+    let mut sites = Vec::new();
+    for declared in project.audiences() {
+        let (published, playground) = published(&project, &compilation, declared, playground)?;
+        report(&compilation, &published, &mut written.report);
+        site_of(&published, playground, &out.join(&declared.audience.name), &mut written)?;
+        sites.push(published);
+    }
+    let publications: Vec<&Publication> = sites.iter().filter_map(Compilation::audience).collect();
+    let folders: Vec<String> = project.audiences().iter().map(|declared| declared.audience.name.clone()).collect();
+    let landing =
+        site::landing(title, &publications, language).into_iter().map(|f| (f.path, f.content.into_bytes())).collect();
+    write_tree(out, landing, &folders, &mut written)?;
     Ok(written)
 }
 
@@ -262,15 +463,24 @@ pub fn serve(
     title: &str,
     language: Option<Language>,
     edit: bool,
+    audience: Option<&str>,
 ) -> std::io::Result<()> {
+    // An audience that `cadastre.toml` does not declare: said now, not at the first request.
+    if let Some(name) = audience {
+        self::audience(&cadastre_project::load(root).map_err(std::io::Error::other)?, name)?;
+    }
     let listener = TcpListener::bind(address)?;
     // The port the system chose when asked for any (`--port 0`): an editor starting a server of
     // its own reads it here.
     let address = listener.local_addr().map_or_else(|_| address.to_owned(), |local| local.to_string());
     println!("{title}: http://{address}/ (Ctrl+C to stop)");
     let served: &'static Mutex<Served> = Box::leak(Box::new(Mutex::new(Served::default())));
+    // The site of an audience is served as its readers get it: the playground, with the sources
+    // of the project, is not beside it.
+    let playground = playground.filter(|_| audience.is_none());
     let (root, playground, title) = (root.to_owned(), playground.map(Path::to_owned), title.to_owned());
-    let settings: &'static Settings = Box::leak(Box::new((root, playground, title, language, edit)));
+    let settings: &'static Settings =
+        Box::leak(Box::new((root, playground, title, language, edit, audience.map(str::to_owned))));
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         std::thread::spawn(move || {
@@ -282,12 +492,13 @@ pub fn serve(
     Ok(())
 }
 
-type Settings = (PathBuf, Option<PathBuf>, String, Option<Language>, bool);
+/// The project, the playground, the title, the language, `--edit`, and the audience served.
+type Settings = (PathBuf, Option<PathBuf>, String, Option<Language>, bool, Option<String>);
 
 /// The site to serve, generated first if there is none, generated again in the background when
 /// the sources changed.
 fn current(settings: &'static Settings, served: &'static Mutex<Served>) -> std::io::Result<()> {
-    let (root, playground, title, language, edit) = settings;
+    let (root, playground, title, language, edit, audience) = settings;
     let mut state = served.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     // The files read again at each request (a few milliseconds), the site generated again only
     // when they changed.
@@ -297,14 +508,30 @@ fn current(settings: &'static Settings, served: &'static Mutex<Served>) -> std::
     match cache {
         None => {
             let mut drawings = Drawings::default();
-            let files = generate_with(&project, title, playground.as_deref(), *language, *edit, &mut drawings)?;
+            let files = generate_with(
+                &project,
+                audience.as_deref(),
+                title,
+                playground.as_deref(),
+                *language,
+                *edit,
+                &mut drawings,
+            )?;
             *cache = Some(Cache { sources: fingerprint, files: files.into_iter().collect(), drawings });
         }
         Some(last) if last.sources != fingerprint && building.is_none() => {
             *building = Some(fingerprint);
             let mut drawings = std::mem::take(&mut last.drawings);
             std::thread::spawn(move || {
-                let generated = generate_with(&project, title, playground.as_deref(), *language, *edit, &mut drawings);
+                let generated = generate_with(
+                    &project,
+                    audience.as_deref(),
+                    title,
+                    playground.as_deref(),
+                    *language,
+                    *edit,
+                    &mut drawings,
+                );
                 let mut state = served.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 state.building = None;
                 match generated {
@@ -380,7 +607,7 @@ fn respond(mut stream: TcpStream, settings: &'static Settings, served: &'static 
 /// without generating the site: the playground and the composer of views open at once, on a
 /// large project too, and from an editor that shows nothing else.
 fn playground_file(settings: &Settings, name: &str) -> Option<Vec<u8>> {
-    let (root, playground, title, language, edit) = settings;
+    let (root, playground, title, language, edit, _) = settings;
     let dir = playground.as_deref()?;
     let file = name.strip_prefix("playground/")?;
     if file == "project.json" {
@@ -506,7 +733,7 @@ mod tests {
         std::fs::write(root.join("a.ca"), "app shop\n").unwrap();
         std::fs::write(playground.join("compose.html"), "<!doctype html>").unwrap();
         std::fs::write(playground.join("secret.txt"), "no").unwrap();
-        let settings: Settings = (root, Some(playground), "Acme".to_owned(), None, true);
+        let settings: Settings = (root, Some(playground), "Acme".to_owned(), None, true, None);
         assert_eq!(playground_file(&settings, "playground/compose.html").unwrap(), b"<!doctype html>");
         let project: serde_json::Value =
             serde_json::from_slice(&playground_file(&settings, "playground/project.json").unwrap()).unwrap();
@@ -516,6 +743,132 @@ mod tests {
         // Only the files of the page, and nothing of the site.
         assert!(playground_file(&settings, "playground/secret.txt").is_none());
         assert!(playground_file(&settings, "index.html").is_none());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// A project with two audiences, in a folder of its own.
+    fn project_with_audiences(name: &str) -> PathBuf {
+        let base = std::env::temp_dir().join(format!("cadastre-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let root = base.join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("cadastre.toml"),
+            "[audiences.applications]\ntitle = \"Applications\"\nkinds = [\"system\", \"app\", \"team\"]\n\n[audiences.everything]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("a.ca"),
+            "team ops\nsite dc1 { hosting: on-prem, owner: ops, network lan { subnet front { cidr: 10.9.1.0/24, server web01 { ip: 10.9.1.10 } } } }\nsystem sales { owner: ops\n  app shop { on: web01, -> orders : https/443 [flow] }\n  app orders { on: web01 }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("v.cav"),
+            "view apps { title: \"Apps\"\n select app\n edges [flow]\n render text }\nview servers { title: \"Servers\"\n select server\n render text }\n",
+        )
+        .unwrap();
+        base
+    }
+
+    #[test]
+    fn a_site_per_audience_behind_a_page_listing_them() {
+        let base = project_with_audiences("audiences");
+        let (root, out, playground) = (base.join("project"), base.join("out"), base.join("playground"));
+        std::fs::create_dir_all(&playground).unwrap();
+        for name in ["index.html", "cadastre_wasm.wasm"] {
+            std::fs::write(playground.join(name), "playground").unwrap();
+        }
+        let written = site(&root, &out, Some(&playground), "Acme", None, None).unwrap();
+        assert!(written.warnings.is_empty(), "{:?}", written.warnings);
+        // The page before the sites, and a site in the folder of each audience.
+        let read = |path: &str| std::fs::read_to_string(out.join(path)).unwrap_or_else(|_| panic!("no {path}"));
+        assert!(read("index.html").contains("href=\"applications/index.html\""));
+        assert!(read("audiences.json").contains("\"everything\""));
+        assert!(read("everything/resources/dc1.lan.front.web01.html").contains("10.9.1.10"));
+        assert!(read("applications/resources/sales.shop.html").contains("sales.shop"));
+        assert!(!out.join("applications/resources/dc1.lan.front.web01.html").exists());
+        assert!(
+            out.join("everything/views/servers.html").exists() && !out.join("applications/views/servers.html").exists()
+        );
+        // The playground publishes the sources: beside the site of the audience reading everything only.
+        assert!(read("everything/playground/project.json").contains("web01"));
+        assert!(!out.join("applications/playground").exists());
+        assert!(written.playground);
+        // Nothing of the infrastructure in any file of the audience that does not read it.
+        fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() { files(&path, out) } else { out.push(path) }
+            }
+        }
+        let mut published = Vec::new();
+        files(&out.join("applications"), &mut published);
+        assert!(published.len() > 20);
+        // The guide for agents is the same in every site: its examples are not the project.
+        for path in published.iter().filter(|path| !path.ends_with("AGENTS.md")) {
+            let content = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
+            for secret in ["web01", "dc1", "10.9.1"] {
+                assert!(!content.contains(secret), "{}: {secret}", path.display());
+            }
+        }
+        // The author is told what each audience reads, and what is left out of its site.
+        assert_eq!(
+            written.report,
+            [
+                "applications: 4 of 8 resources, 1 of 1 links, 1 of 2 views, 0 of 0 checks",
+                "  view servers is not published: it draws server dc1.lan.front.web01",
+                "everything: the whole project",
+            ]
+        );
+
+        // An app that is no longer published: its page is removed from the site of each audience.
+        let registry = std::fs::read_to_string(root.join("a.ca")).unwrap().replace("  app orders { on: web01 }\n", "");
+        std::fs::write(root.join("a.ca"), registry.replace(", -> orders : https/443 [flow]", "")).unwrap();
+        assert!(out.join("applications/resources/sales.orders.html").exists());
+        let written = site(&root, &out, None, "Acme", None, None).unwrap();
+        assert!(written.warnings.is_empty(), "{:?}", written.warnings);
+        assert!(!out.join("applications/resources/sales.orders.html").exists());
+        assert!(!out.join("everything/api/resources/sales.orders.json").exists());
+        assert!(out.join("applications/resources/sales.shop.html").exists());
+        // Without a playground this time: the one written before is removed too.
+        assert!(!out.join("everything/playground/project.json").exists());
+        // An audience that is no longer declared: its site is removed.
+        std::fs::write(
+            root.join("cadastre.toml"),
+            "[audiences.applications]\nkinds = [\"system\", \"app\", \"team\"]\n",
+        )
+        .unwrap();
+        site(&root, &out, None, "Acme", None, None).unwrap();
+        assert!(!out.join("everything/index.html").exists() && !out.join("everything/api/index.json").exists());
+        assert!(out.join("applications/index.html").exists());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_site_of_one_audience() {
+        let base = project_with_audiences("one-audience");
+        let (root, out) = (base.join("project"), base.join("out"));
+        // In the folder given, without the page listing the audiences.
+        let written = site(&root, &out, None, "Acme", None, Some("applications")).unwrap();
+        assert_eq!(written.report.len(), 2);
+        let index = std::fs::read_to_string(out.join("api/index.json")).unwrap();
+        assert!(index.contains("\"partial\": true"));
+        assert!(out.join("resources/sales.shop.html").exists() && !out.join("applications").exists());
+        assert!(!out.join("audiences.json").exists());
+        let error = site(&root, &out, None, "Acme", None, Some("ops")).unwrap_err().to_string();
+        assert_eq!(error, "no audience ops in cadastre.toml: applications, everything");
+        // A folder with files of another origin: said, nothing removed.
+        let other = base.join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("old.html"), "an earlier site").unwrap();
+        let written = site(&root, &other, None, "Acme", None, Some("applications")).unwrap();
+        assert_eq!(written.warnings.len(), 1);
+        assert!(other.join("old.html").exists());
+        // An unknown kind: nothing is written.
+        std::fs::write(root.join("cadastre.toml"), "[audiences.applications]\nkinds = [\"aplication\"]\n").unwrap();
+        let error = site(&root, &base.join("none"), None, "Acme", None, None).unwrap_err().to_string();
+        assert_eq!(error, "audience applications: unknown kind aplication");
+        assert!(!base.join("none").exists());
         std::fs::remove_dir_all(&base).unwrap();
     }
 

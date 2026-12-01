@@ -9,4 +9,5 @@ homepage.workspace = true
 
 [dependencies]
 cadastre-core.workspace = true
-toml = "0.9"
+# The tables in the order they are written: the audiences of a project are listed in it.
+toml = { version = "0.9", features = ["preserve_order"] }

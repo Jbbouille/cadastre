@@ -417,8 +417,10 @@ fn run_checks(compilation: &Compilation, files: &[SourceFile], name: Option<&str
     {
         return Err(format!("unknown check: {name}"));
     }
-    if errors(compilation) > 0 {
-        return Err(format!("the project has {} error(s): checks run on a valid model only", errors(compilation)));
+    // The errors of the registry: a failing check is what this tool is asked for.
+    let errors = compilation.errors().count();
+    if errors > 0 {
+        return Err(format!("the project has {errors} error(s): checks run on a valid model only"));
     }
     let results: Vec<Value> = compilation
         .plans

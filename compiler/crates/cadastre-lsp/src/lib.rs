@@ -1030,7 +1030,7 @@ struct ViewParams {
 
 /// Whether the checks of a project run: not while it has errors (other than failing checks).
 fn checks_run(project: &Project) -> bool {
-    !project.compilation.diagnostics.iter().any(|d| d.severity == Severity::Error && !d.message.starts_with("check "))
+    !project.compilation.has_errors()
 }
 
 /// The title of the lens above a check: its result, kept up to date as the project changes.

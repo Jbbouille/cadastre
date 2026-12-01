@@ -121,7 +121,7 @@ check every-app-has-an-owner {
 One compiled model, three ways in:
 
 - **Those who write it** use the [playground](https://cadastre-lang.org/playground/) and the [composer of views](https://cadastre-lang.org/playground/compose.html#example=reference&view=flows) (a view written by picking the words proposed), the VS Code extension or the IntelliJ plugin (live previews, through the language server, and the composer in a panel), the `cadastre` command line, or an AI agent through the MCP server.
-- **Those who consult it** read the site published by `cadastre site`: a page per view and per resource, search, the results of the checks; static files for any intranet, no `.ca` file to open.
+- **Those who consult it** read the site published by `cadastre site`: a page per view and per resource, search, the results of the checks; static files for any intranet, no `.ca` file to open. A project can be published for several [audiences](docs/audiences.md), a site each: the applications and their data for many, the servers and the firewalls for few.
 - **Those who integrate it** read the static JSON API beside the site (`api/`, described in [docs/api.md](docs/api.md)): a record per resource and per view, the links, the checks; to feed an intranet page, a form, a security assessment tool or a dashboard, without a server.
 
 ## Getting started
@@ -146,6 +146,7 @@ cadastre import terraform terraform.tfstate   # bootstrap .ca files from a Terra
 cadastre import csv inventory.csv             # bootstrap a .ca file from an inventory in CSV
 cadastre anonymize src            # a copy with every name, text and address replaced, to share a project without exposing it
 cadastre site src --out public    # the site of the project for its readers: a page per view and per resource, search, JSON model
+cadastre site src --out public --audience applications   # the site of one audience of cadastre.toml: what its readers read, no more
 cadastre serve src                # the same site, served and regenerated as the files change
 ```
 

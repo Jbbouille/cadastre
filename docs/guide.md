@@ -36,6 +36,13 @@ New to Cadastre? Start with the [tutorial](tutorial.md). The language has three 
 
   [dependencies]
   shared = { path = "../acme-shared" }
+
+  [audiences.applications] # a site per audience, each with what its readers read (§ 6, The site)
+  title = "Applications and data"
+  kinds = ["system", "app", "database", "saas", "data", "team"]
+  hide = ["ip", "url"]     # the keys it does not publish
+
+  [audiences.everything]   # without kinds: the whole project
   ```
 
   An unknown table or key is an error, so that a typo does not go unnoticed.
@@ -57,6 +64,7 @@ cadastre fmt --check           # lists the files that are not formatted (exit co
 cadastre export archimate      # the whole registry for other tools: archimate, graphml or json (out/model.<extension>)
 cadastre anonymize             # a copy of the project with every name, text and address replaced, its shape kept: to share
 cadastre site --out public     # the site of the project for its readers: pages, search, JSON model, the playground beside
+cadastre site --out public --audience applications   # the site of one audience of cadastre.toml
 cadastre serve                 # the same site, served and regenerated from the files as they change
 cadastre import terraform terraform.tfstate   # bootstrap: .ca files from a Terraform state, in imported/, to review
 cadastre import csv inventory.csv             # bootstrap: a .ca file from an inventory in CSV, in imported/, to review
@@ -1996,6 +2004,22 @@ The follow-up sheets beside a map (who changed what, when) are the history of it
 - **Resources**: every resource by kind, except what is within another one (an interface, a component), on its page; a kind of more than fifty folded under its count (a link to it, `browse.html#server`, unfolds it), and a filter of the rows as it is typed (`site-05`: what is in that site, of every kind); **Checks**: the rules of the project and their results, what fails them linked; a **search** on every page, by name or label, of the resources, the views and the named links (`F-042`, and their former names).
 - **The JSON model** under `api/` ([docs/api.md](api.md)): `project.json`, a record per resource, the views evaluated, the checks, for scripts, dashboards and agents; the **API** page of the site describes them, with a live example of each.
 - **The playground** beside it, under `playground/`, showing the project (its files edited there to try something, nothing saved), with a link back to the site (to the page of the view shown), when the command finds one (`--playground <directory>`, `CADASTRE_PLAYGROUND`, or `playground/` beside the executable, as the release archives ship it).
+
+**Audiences.** Not every reader of the map should read all of it: the applications and their data are for many, the servers, the addresses and the firewalls for few. A project declaring audiences in its `cadastre.toml` is published as **a site per audience**, each in the folder of its name and with its own `api/`, behind a page listing them:
+
+```toml
+[audiences.applications]
+title = "Applications and data"
+kinds = ["system", "app", "job", "database", "saas", "data", "team", "process"]
+hide = ["ip", "host", "url"]
+
+[audiences.everything]
+title = "The whole map"
+```
+
+An audience with `kinds` reads the resources of those kinds, the links between them, and the views and checks about nothing else. What names a resource of another kind is left out with it: where an application runs (`on`), the devices a flow goes through (`through`), what the compiler deduces through them; a view drawing one, or written with its name, is not published at all, rather than drawn with holes. `hide` lists the keys an audience does not read, on any resource or link (an address, a URL), with or without `kinds`; a view written with one of them is left out too. The playground, which holds the sources, is beside the site of an audience reading everything, every key of it, only. The command says what each audience reads and what its site leaves out, and why (`view network is not published: it draws server web01`); `--audience <name>` builds one alone, and `cadastre serve --audience <name>` previews it. The sites are static: who opens which folder is said by the web server in front of them, a role per folder. [audiences.md](audiences.md) has the rules in full, what is not cut (the texts you write), and an example with nginx and Microsoft Entra ID.
+
+`cadastre site` lists the files it writes in a folder (`.cadastre-site`) and removes, at the next build, those it no longer writes: the page of a resource that is gone does not stay.
 
 The diagrams are laid out by Graphviz when `dot` is installed; otherwise the pages draw them in the browser, with Graphviz for the browser taken from the playground or, failing that, from a CDN. Dark mode and printing follow the page.
 
