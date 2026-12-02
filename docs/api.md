@@ -60,7 +60,7 @@ A project may be published as several sites, one per **audience** ([audiences.md
 `partial` is `true` when the site holds a part of the project: the resources of `kinds` (`null`: of every kind), the links between them, the views and the checks about nothing else, without the keys of `hide`. **What is absent from a partial site is not published: it may well exist.** In it:
 
 - the counts (`resources`, `links`, `kinds`) and the lists are those of the site;
-- a key of `hide` is absent from the `attributes` and the `references` of every resource and link, and the views and checks written with it are not published;
+- a key of `hide` is absent from the `attributes` and the `references` of every resource and link, the views showing it in `columns`, `node_labels` or `edge_labels` are published without it, and the views and checks written with it elsewhere (a filter, a grouping) are not published;
 - a key of a resource or of a link designating a resource that is not published is absent from `attributes` and `references`; `site`, `owner`, `hosts`, `members`, `runs_here`, `failures`, `takes_down`, `failure_pairs`, `through` and `through_steps` keep what is published;
 - `schema.json` is that of the project: a kind the site does not publish has `"published": false` and no link to its resources, and `kinds.json` lists the published kinds only;
 - `project.json` has no diagnostics (one, without a place, when the project has errors), lists in `files` the files something published is declared in, and gives the modules without their files;

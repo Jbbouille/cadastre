@@ -444,6 +444,100 @@ fn the_keys_an_audience_hides_are_in_no_record_and_no_drawing() {
     assert!(schema["kinds"]["server"].get("published").is_none());
 }
 
+/// The options of a view `render` reads, by name, as published.
+fn option(compilation: &Compilation, view: &str, key: &str) -> Option<String> {
+    let view = compilation.plans.views.iter().find(|v| v.name == view)?;
+    view.render.as_ref()?.options.iter().find(|o| o.key == key).map(|o| o.value.raw.clone())
+}
+
+#[test]
+fn a_hidden_key_shown_in_a_column_or_a_label_is_taken_out_of_the_view() {
+    let mut files = fixture();
+    files[1].text.push_str(concat!(
+        "
+view ports-table {
+  select app
+  render html { columns: [label, port, \"port as Port\", description] }
+}
+",
+        "view only-ports {
+  select app
+  render html { columns: [port, \"count(port) as Ports\"] }
+}
+",
+        "view labelled {
+  select app
+  edges [flow]
+  render svg { node_labels: [label, port], edge_labels: [port, exchange] }
+}
+",
+        "view by-port {
+  select app
+  render html { group: port }
+}
+",
+    ));
+    let whole = compile(&files);
+    assert_eq!(errors(&whole), Vec::<String>::new());
+    let audience = Audience { hide: vec!["port".into(), "exchange".into()], ..applications() };
+    let published = publish(&whole, &files, &audience).unwrap();
+    // Published without the key: a column, a label of the nodes, a label of the edges.
+    assert_eq!(option(&published, "ports-table", "columns").as_deref(), Some("[label, description]"));
+    assert_eq!(option(&published, "labelled", "node_labels").as_deref(), Some("[label]"));
+    assert_eq!(option(&published, "labelled", "edge_labels").as_deref(), Some("[]"));
+    // A table of hidden keys only would be another table; a pivot on one says its values.
+    let withheld = &published.audience().unwrap().withheld;
+    let why: HashMap<&str, &str> = withheld.views.iter().map(|(name, why)| (name.as_str(), why.as_str())).collect();
+    assert_eq!(why["only-ports"], "every column of it is a key that is not published");
+    assert_eq!(why["by-port"], "it is written with the key port");
+    let site = site_of(&published, &files);
+    assert!(site.contains_key("views/ports-table.html") && site.contains_key("views/labelled.html"));
+    assert!(site.values().all(|content| !content.contains("8443")));
+    // The whole project keeps the view as written.
+    assert_eq!(
+        option(&whole, "ports-table", "columns").as_deref(),
+        Some("[label, port, \"port as Port\", description]")
+    );
+}
+
+#[test]
+fn a_view_is_judged_on_the_names_it_is_written_with_not_on_its_own() {
+    let mut files = fixture();
+    files[0].text.push_str(
+        "
+site hq { hosting: on-prem }
+",
+    );
+    files[1].text.push_str(concat!(
+        // Named as a site not published, and so is its zone: neither names it.
+        "
+view hq {
+  title: \"Headquarters\"
+  select app
+  zone hq \"Headquarters\" [sales.shop]
+  render svg
+}
+",
+        // A zone named as a site, chosen by the server its apps run on: the server is the reason.
+        "view zoned {
+  select app
+  zone zz-dc \"Datacenter\" where on has zz-web
+  render svg
+}
+",
+    ));
+    let whole = compile(&files);
+    assert_eq!(errors(&whole), Vec::<String>::new());
+    let published = publish(&whole, &files, &applications()).unwrap();
+    let withheld = &published.audience().unwrap().withheld;
+    let why: HashMap<&str, &str> = withheld.views.iter().map(|(name, why)| (name.as_str(), why.as_str())).collect();
+    assert!(!why.contains_key("hq"), "{:?}", why.get("hq"));
+    assert!(published.plans.views.iter().any(|v| v.name == "hq"));
+    assert_eq!(why["zoned"], "it is written with the name of server zz-dc.zz-net.zz-subnet.zz-web");
+    // The views of the fixture keep their reasons.
+    assert_eq!(why["behind-the-firewall"], "it is written with the name of firewall zz-dc.zz-fw");
+}
+
 #[test]
 fn the_page_before_the_sites_lists_the_audiences() {
     let files = fixture();

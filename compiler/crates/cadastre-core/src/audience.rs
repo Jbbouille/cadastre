@@ -22,8 +22,10 @@
 //! - **checks**: those selecting a kind not published, written with the name of a resource not
 //!   published, or whose result names one;
 //! - **diagnostics**: all of them, their messages naming anything;
-//! - **keys**: those the audience hides (`hide: ["ip", "url"]`), on every resource and link, and
-//!   the views and checks written with one of them.
+//! - **keys**: those the audience hides (`hide: ["ip", "url"]`), on every resource and link. A
+//!   view showing one in a column or a label (`columns`, `node_labels`, `edge_labels`) is
+//!   published without it; a view or a check written with one elsewhere (a filter, a grouping, a
+//!   pivot) is not published.
 //!
 //! The texts written by the authors (a description, a label, a note) are published as written.
 
@@ -35,6 +37,7 @@ use crate::check::{Holder, Model};
 use crate::diagnostic::{Diagnostic, Severity};
 use crate::plan::{Check, View};
 use crate::project::Compilation;
+use crate::registry::{Attribute, Value as Literal};
 use crate::registry::{Registry, ResourceId, ValueKind};
 use crate::source::{FileId, SourceFile, Span};
 use crate::view::{Graph, GraphEdge};
@@ -142,6 +145,35 @@ impl Publication {
             // The keys of the resources and of the links that are not published.
             "hide": self.hide,
         })
+    }
+
+    /// Whether an item of `columns`, `node_labels` or `edge_labels` shows a key not published:
+    /// one of the steps of its path (`on.fqdn`, `count(url)`), its header (`as …`) left out.
+    fn shows_hidden(&self, item: &str) -> bool {
+        let path = item.split(" as ").next().unwrap_or(item);
+        path.split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_'))).any(|step| self.hide.contains(step))
+    }
+
+    /// A view as its audience reads it: the keys it hides taken out of the options that only show
+    /// keys (`columns`, `node_labels`, `edge_labels`), the rest as written. `Err` with why when
+    /// every column of a table is a key it hides: the table would be another one.
+    fn shown_view(&self, view: &View) -> Result<View, String> {
+        let mut shown = view.clone();
+        let Some(render) = &mut shown.render else { return Ok(shown) };
+        for option in render.options.iter_mut().filter(|option| SHOWING.contains(&option.key.as_str())) {
+            let items: Vec<Literal> = option.value.items().into_iter().cloned().collect();
+            let kept: Vec<Literal> =
+                items.iter().filter(|item| !self.shows_hidden(&crate::query::value_text(item))).cloned().collect();
+            if kept.len() == items.len() {
+                continue;
+            }
+            if kept.is_empty() && option.key == "columns" {
+                return Err("every column of it is a key that is not published".to_owned());
+            }
+            let raw = format!("[{}]", kept.iter().map(|item| item.raw.as_str()).collect::<Vec<_>>().join(", "));
+            option.value = Literal { raw, kind: ValueKind::List(kept), span: option.value.span };
+        }
+        Ok(shown)
     }
 
     /// The first word of the code of a view or a check that is a key not published.
@@ -315,6 +347,37 @@ impl Publication {
 /// Where a view, a check or a style of a file of plans starts: its file, the byte of its name, and
 /// for a view or a check, whether it is a check and its index among them.
 type Block = (FileId, usize, Option<(bool, usize)>);
+
+/// The options of `render` that only show keys: a key the audience hides is taken out of them,
+/// rather than the view left out.
+const SHOWING: &[&str] = &["columns", "node_labels", "edge_labels"];
+
+/// The spans of the words of a view that name nothing of the registry: its own name, the names
+/// of its zones; and the options that only show keys ([`SHOWING`]), which are judged on their own.
+fn not_names(view: &View) -> Vec<Span> {
+    let mut spans = vec![view.span];
+    spans.extend(view.zones.iter().map(|zone| zone.name.span));
+    let showing = view.render.iter().flat_map(|render| &render.options);
+    spans.extend(
+        showing
+            .filter(|option| SHOWING.contains(&option.key.as_str()))
+            .map(|option: &Attribute| Span { end: option.value.span.end.max(option.key_span.end), ..option.key_span }),
+    );
+    spans
+}
+
+/// The text of a block of plans starting at the byte `start` of its file, with the spans of
+/// `blanks` written as spaces: the same length, the same places.
+fn blanked(text: &str, start: usize, file: FileId, blanks: &[Span]) -> String {
+    let mut out = text.to_owned();
+    for span in blanks.iter().filter(|span| span.file == file && span.start >= start && span.end >= span.start) {
+        let (from, to) = (span.start - start, span.end - start);
+        if to <= out.len() && out.is_char_boundary(from) && out.is_char_boundary(to) {
+            out.replace_range(from..to, &" ".repeat(to - from));
+        }
+    }
+    out
+}
 
 /// The text of a view or a check without its strings and its comments: its words of the
 /// language and the names it is written with.
@@ -626,14 +689,29 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
             _ => source.text.len(),
         };
         let Some(text) = source.text.get(*start..end) else { continue };
-        if let Some(word) = publication.word_withheld(&code(text)) {
-            let named = registry
-                .ids()
-                .find(|&id| !shown(id) && (registry.qualified_name(id) == word || registry.resource(id).name == word))
+        let view = match block {
+            (false, index) => &compilation.plans.views[*index],
+            (true, index) => &compilation.plans.checks[*index].view,
+        };
+        let text = code(&blanked(text, *start, *file, &not_names(view)));
+        if let Some(word) = publication.word_withheld(&text) {
+            // The name as the compiler resolved it, when it did: the first in the block that
+            // designates a resource not published; otherwise the word, and what it names.
+            let in_block = |span: &Span| span.file == *file && span.start >= *start && span.end <= end;
+            let mut names: Vec<&(Span, Vec<ResourceId>)> =
+                model.names.iter().filter(|(span, _)| in_block(span)).collect();
+            names.sort_by_key(|(span, _)| span.start);
+            let resolved = names.into_iter().find_map(|(_, targets)| targets.iter().copied().find(|&id| !shown(id)));
+            let named = resolved
+                .or_else(|| {
+                    registry.ids().find(|&id| {
+                        !shown(id) && (registry.qualified_name(id) == word || registry.resource(id).name == word)
+                    })
+                })
                 .map(|id| format!("{} {}", registry.resource(id).kind, registry.qualified_name(id)))
                 .unwrap_or(word);
             naming.insert(*block, format!("it is written with the name of {named}"));
-        } else if let Some(key) = publication.key_withheld(&code(text)) {
+        } else if let Some(key) = publication.key_withheld(&text) {
             // A filter on a key says which resources have it, and its value.
             naming.insert(*block, format!("it is written with the key {key}"));
         }
@@ -651,9 +729,9 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
             true => Some("it cannot be evaluated".to_owned()),
             false => publication.withholds(&graph, registry, model).or_else(|| naming.get(&(false, index)).cloned()),
         };
-        match why {
-            Some(why) => withheld.views.push((view.name.clone(), why)),
-            None => plans.views.push(view.clone()),
+        match why.map(Err).unwrap_or_else(|| publication.shown_view(view)) {
+            Err(why) => withheld.views.push((view.name.clone(), why)),
+            Ok(shown) => plans.views.push(shown),
         }
     }
     for (index, check) in compilation.plans.checks.iter().enumerate().filter(|_| !errors) {
