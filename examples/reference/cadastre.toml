@@ -1,0 +1,15 @@
+# The audiences of the example (docs/audiences.md): `cadastre site` publishes a site for each, in
+# the folder of its name, behind a page listing them.
+
+# The applications, their flows and their data, for the readers who need no more: no site, server,
+# network or firewall, and not the technical stack of the apps.
+[audiences.applications]
+title = "Applications and data"
+description = "The systems, their applications, their flows and the data they carry"
+kinds = ["system", "app", "job", "database", "saas", "data", "team", "actor", "process", "component"]
+hide = ["version", "language", "engine"]
+
+# Everything, with the playground beside it.
+[audiences.everything]
+title = "The whole map"
+description = "Applications, infrastructure, network and security"
