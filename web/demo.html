@@ -197,7 +197,7 @@ if (/[#&?](example|view|q)=/.test(location.hash)) location.replace("playground/"
     <p class="sub">The same compiled model, for the people who write it, the people who read it, and the tools that need it.</p>
     <div class="grid3">
       <div class="card"><h3>Those who write it</h3><p>The <a href="playground/">playground</a> and the <a href="playground/compose.html#example=reference&amp;view=flows">composer of views</a> in the browser, the VS Code extension (<a href="https://marketplace.visualstudio.com/items?itemName=cadastre.cadastre">Marketplace</a>, <a href="https://open-vsx.org/extension/cadastre/cadastre">Open VSX</a>) and the <a href="https://github.com/Jbbouille/cadastre/tree/master/editors/intellij">IntelliJ plugin</a> with live previews, the language server behind them, the <code>cadastre</code> command line, and an MCP server for AI agents. Diagnostics, completion, navigation, renaming, formatting.</p></div>
-      <div class="card"><h3>Those who consult it</h3><p>The site published by <code>cadastre site</code>, for readers who will never open a <code>.ca</code> file: a page per view and per resource, diagrams leading to the resources, search, the results of the checks. Static, for any intranet. <a href="retail/">The site of the Retail example</a>.</p></div>
+      <div class="card"><h3>Those who consult it</h3><p>The site published by <code>cadastre site</code>, for readers who will never open a <code>.ca</code> file: a page per view and per resource, diagrams leading to the resources, search, the results of the checks, and <a href="reference/playground/impact.html#failing=web01,web02">failures to simulate</a>, with the teams they concern. Static, for any intranet. <a href="retail/">The site of the Retail example</a>.</p></div>
       <div class="card"><h3>Those who integrate it</h3><p>A static JSON API beside the site, <code>api/</code>: a record per resource and per view, the links, the checks. Feed an intranet page, a form, a security assessment tool or a dashboard, without a server. <a href="retail/api/project.json">An example</a>, <a href="https://github.com/Jbbouille/cadastre/blob/master/docs/api.md">the JSON model</a>.</p></div>
     </div>
     <p class="caption">Command line: <code>check</code>, <code>build</code>, <code>fmt</code>, <code>site</code>, <code>serve</code>; imports from a Terraform state or a CSV inventory; exports to ArchiMate, GraphML and JSON.</p>
@@ -317,9 +317,9 @@ if (/[#&?](example|view|q)=/.test(location.hash)) location.replace("playground/"
         <a class="picture" href="reference/views/web-servers-failure.html"><img src="reference/views/web-servers-failure.svg" alt="What fails with it" loading="lazy"></a>
         <div class="text">
           <h3>What fails with it</h3>
-          <p>A scenario: both web servers down, and everything that becomes unavailable with them, in red.</p>
+          <p>A scenario: both web servers down, and everything that becomes unavailable with them, in red. In the site, any scenario is simulated in a click, and the page says which teams it concerns: what each owns and operates of what is down.</p>
           <pre class="code" data-view="reference/web-servers-failure"></pre>
-          <p class="actions"><a href="reference/views/web-servers-failure.html">Open it in the site</a><a href="playground/#example=reference&amp;view=web-servers-failure">Edit it in the playground</a></p>
+          <p class="actions"><a href="reference/views/web-servers-failure.html">Open it in the site</a><a href="reference/playground/impact.html#failing=web01,web02">Simulate other failures</a><a href="playground/#example=reference&amp;view=web-servers-failure">Edit it in the playground</a></p>
         </div>
       </article>
       <article class="shot tall">
