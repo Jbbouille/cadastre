@@ -173,3 +173,72 @@ fn the_pairs_of_failures_a_redundancy_rests_on() {
     names.sort();
     assert_eq!(names, ["shop.back", "shop.front"]);
 }
+
+#[test]
+fn whom_a_scenario_concerns() {
+    let c = compilation("");
+    let impact = cadastre_core::api::impact(&c, &["s1".into(), "s2".into()]);
+    assert_eq!(impact["why"], serde_json::Value::Null, "{impact}");
+    assert_eq!(impact["failing"], serde_json::json!(["dc.n.a.s1", "dc.n.a.s2"]));
+    assert_eq!(
+        impact["down"],
+        serde_json::json!(["dc.n.a.s1", "dc.n.a.s2", "k", "shop.back", "shop.front", "shop.lonely"])
+    );
+    // The owner of the system, inherited by its apps.
+    assert_eq!(
+        impact["teams"],
+        serde_json::json!([{ "id": "t", "label": null, "contact": null, "owns": ["shop.back", "shop.front", "shop.lonely"], "operates": [] }])
+    );
+    assert_eq!(impact["systems"][0]["id"], "shop");
+    assert_eq!(impact["systems"][0]["down"], serde_json::json!(["shop.back", "shop.front", "shop.lonely"]));
+    assert_eq!(impact["unowned"], serde_json::json!(["dc.n.a.s1", "dc.n.a.s2", "k"]));
+    assert_eq!(impact["resources"]["dc.n.a.s1"]["failing"], true);
+    assert_eq!(impact["resources"]["shop.front"]["failing"], false);
+    assert_eq!(impact["resources"]["shop.front"]["owner"], "t");
+
+    // No answer: one shape, why said.
+    let impact = cadastre_core::api::impact(&c, &["nowhere".into()]);
+    assert_eq!(impact["why"], "no resource is named nowhere");
+    assert_eq!(impact["teams"], serde_json::json!([]));
+    let impact = cadastre_core::api::impact(&c, &[" ".into()]);
+    assert!(impact["why"].as_str().unwrap().starts_with("name the resources that fail"), "{impact}");
+}
+
+#[test]
+fn the_teams_of_a_scenario_owners_and_operators() {
+    let c = compile(&[SourceFile {
+        path: "a.ca".into(),
+        text: "team ops { label: \"Operations\", contact: \"#ops\" }
+team shop-team
+team pay-team
+site dc {
+  operator: ops
+  server web01
+  server web02
+}
+app shop { owner: shop-team, on: [dc.web01, dc.web02], -> pay : https/443 [flow] }
+app pay { owner: pay-team, on: dc.web02 }
+app other { owner: pay-team, on: dc.web01 }
+"
+        .into(),
+    }]);
+    assert!(c.diagnostics.iter().all(|d| d.severity != Severity::Error), "{:?}", c.diagnostics);
+    // web02 alone: pay, and shop calling it; the servers operated by ops, from their site.
+    let impact = cadastre_core::api::impact(&c, &["web02".into()]);
+    let teams: Vec<(&str, usize, usize)> = impact["teams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            (t["id"].as_str().unwrap(), t["owns"].as_array().unwrap().len(), t["operates"].as_array().unwrap().len())
+        })
+        .collect();
+    assert_eq!(teams, [("ops", 0, 1), ("pay-team", 1, 0), ("shop-team", 1, 0)]);
+    assert_eq!(impact["teams"][0]["contact"], "#ops");
+    assert_eq!(impact["teams"][0]["operates"], serde_json::json!(["dc.web02"]));
+    // Both: every app; the teams with the most first, by name when they have as many.
+    let impact = cadastre_core::api::impact(&c, &["dc.web01".into(), "dc.web02".into()]);
+    let ids: Vec<&str> = impact["teams"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["ops", "pay-team", "shop-team"]);
+    assert_eq!(impact["teams"][1]["owns"], serde_json::json!(["other", "pay"]));
+}

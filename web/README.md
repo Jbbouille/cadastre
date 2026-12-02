@@ -38,6 +38,7 @@ const { diagnostics, outputs } = cadastre.build({ files: [{ path: "infra.ca", te
 const ranges = cadastre.highlight("server web01"); // [[0, 6, "type"], [7, 12, "variable"]]
 const views = cadastre.parts("view flows { select app }"); // [{ name, select: { kinds: ["app"], range… }, … }]
 const way = cadastre.path(project, "web01", "erp01"); // { found, steps: [["sw-01", "sw-02"], ["fw01"]], resources… }
+const impact = cadastre.impact(project, ["web01", "web02"]); // { down, teams: [{ id, owns, operates }], systems, unowned… }
 ```
 
 `path(project, from, to)` is the network path between two resources (the `project` as `project.json` gives it: `{ files, modules }`): what `render traversal` draws for `edges path(from, to)`, as data; `build` answers it too, with `"path": { "from": …, "to": … }`. Its record is described in [docs/api-agents.md](../docs/api-agents.md), § 5.
@@ -85,6 +86,10 @@ Its code is colored at build time by the grammar of the language, as in the play
 ## The network path
 
 [`path.html`](path.html) draws the network path between two resources and lists the devices on it, the firewalls marked: `path.html#from=web01&to=erp01`, with a form to change its ends; `&embed` leaves the drawing and the devices alone, for an `<iframe>` in another page (*Embed…* gives its code). It reads the project from `project.json` beside it (`cadastre site`, `cadastre serve`), otherwise an example (`#example=reference`), and computes the path in the page.
+
+## A scenario of failures
+
+[`impact.html`](impact.html) simulates resources failing together and says which teams it concerns: `impact.html#failing=web01,web02`, the resources chosen in a form (a server, a site, a system failing as what it contains), each removed by its ×. It lists the teams owning or operating what is unavailable then, the team with the most first, with those failing marked apart, the systems concerned, what is down without a team, and draws what is unavailable (its view opens in the composer). `&embed` leaves the teams and the drawing alone, for an `<iframe>`. It reads the project as `path.html` does, and computes the scenario in the page (`cadastre.impact`, `cadastre_core::api::impact`).
 
 ## The composer of views
 

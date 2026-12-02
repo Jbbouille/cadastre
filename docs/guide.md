@@ -1861,6 +1861,8 @@ check survives-paris {                               // the critical apps surviv
 
 In a view with a scenario, what fails is filled in red, what is unavailable through it in pale red (*Failing*, *Unavailable* in the legend); a style rule `nodes where down { … }` draws them otherwise. In the reference example, both web servers failing take down `billing` and `crm`, not `crmdb`, which runs on `db01`.
 
+**Simulating a scenario from the site.** A site published with its playground has a page for it, *Failures* in its menu (`playground/impact.html`), and *Simulate its failure* on the page of each resource: the resources named fail together, as `failing: [web01, web02]`, and the page says, as they are added or removed, what is unavailable then and **which teams it concerns**: the teams owning or operating one of the resources down (`owner`, `operator`, inherited from a parent as on the pages), each with what it owns and operates of them, those failing marked apart, the team with the most first; then the systems concerned, what is down without a team, and the drawing of what is unavailable (its view opens in the composer). Its address is the scenario (`impact.html#failing=web01,web02`), to send to someone; `&embed` leaves the teams and the drawing alone, for an `<iframe>`. Nothing is written into the project: a scenario to keep is a view or a check with `failing`. The same answer is `cadastre.impact(project, ["web01", "web02"])` in the module of the site, and `simulate_failure` in the MCP server.
+
 ### Checks
 
 A check is a rule on the model, the test of a project: `cadastre check` runs them, and a failing check is an error, so a CI fails on it like on a failing test.

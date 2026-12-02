@@ -148,7 +148,6 @@ fn link_record(compilation: &Compilation, files: &[SourceFile], index: usize, ot
 /// `resources` gives the kind and label of every resource named, so that the firewalls are
 /// `kind == "firewall"`.
 pub fn path(compilation: &Compilation, from: &str, to: &str) -> Value {
-    use crate::resolve::{Resolution, Resolver};
     let registry = &compilation.registry;
     let failed = |why: String| {
         json!({
@@ -159,18 +158,7 @@ pub fn path(compilation: &Compilation, from: &str, to: &str) -> Value {
     if compilation.has_errors() {
         return failed("the project has errors: fix them first".to_owned());
     }
-    let resolve = |name: &str| -> Result<ResourceId, String> {
-        let span = Span { file: crate::source::FileId(0), start: 0, end: 0, line: 0, column: 0 };
-        let reference = crate::registry::Reference { segments: name.split('.').map(str::to_owned).collect(), span };
-        match Resolver::new(registry).resolve(&reference, None, &[]) {
-            Resolution::Resolved(id) => Ok(id),
-            Resolution::Ambiguous(ids) => Err(format!(
-                "{name} designates several resources: {}",
-                ids.iter().map(|&id| registry.qualified_name(id)).collect::<Vec<_>>().join(", ")
-            )),
-            _ => Err(format!("no resource is named {name}")),
-        }
-    };
+    let resolve = |name: &str| resolve_name(registry, name);
     let (a, b) = match (resolve(from), resolve(to)) {
         (Ok(a), Ok(b)) => (a, b),
         (Err(why), _) | (_, Err(why)) => return failed(why),
@@ -210,6 +198,138 @@ pub fn path(compilation: &Compilation, from: &str, to: &str) -> Value {
         "connectors": connectors,
         "internet": internet,
         "resources": named,
+    })
+}
+
+/// A resource by its qualified name, or by a name as written in a view (`web01` when it
+/// designates one resource).
+fn resolve_name(registry: &Registry, name: &str) -> Result<ResourceId, String> {
+    use crate::resolve::{Resolution, Resolver};
+    let span = Span { file: crate::source::FileId(0), start: 0, end: 0, line: 0, column: 0 };
+    let reference = crate::registry::Reference { segments: name.split('.').map(str::to_owned).collect(), span };
+    match Resolver::new(registry).resolve(&reference, None, &[]) {
+        Resolution::Resolved(id) => Ok(id),
+        Resolution::Ambiguous(ids) => Err(format!(
+            "{name} designates several resources: {}",
+            ids.iter().map(|&id| registry.qualified_name(id)).collect::<Vec<_>>().join(", ")
+        )),
+        _ => Err(format!("no resource is named {name}")),
+    }
+}
+
+/// What a scenario takes down, and whom it concerns: the resources of `failing` fail together, as
+/// `failing: [web01, web02]` in a view (`cadastre_core::impact::down`, a system failing as what it
+/// contains). `failing` gives them back as qualified names; `down`, every resource unavailable
+/// then, those failing included; `teams`, the teams owning or operating one of them (`owner`,
+/// `operator`, inherited from a parent as on the pages), with the resources concerned (`owns`,
+/// `operates`), the team with the most first; `systems`, the systems one of them belongs to;
+/// `unowned`, those down with neither owner nor operator; `resources`, the kind, label, team and
+/// system of each, and whether it is one of those failing. `why` says why there is no answer (an
+/// unknown name, a project with errors), the lists then empty: one shape either way.
+pub fn impact(compilation: &Compilation, failing: &[String]) -> Value {
+    let registry = &compilation.registry;
+    let model = &compilation.model;
+    let failed = |why: String| {
+        json!({
+            "failing": failing, "why": why,
+            "down": [], "teams": [], "systems": [], "unowned": [], "resources": {},
+        })
+    };
+    if compilation.has_errors() {
+        return failed("the project has errors: fix them first".to_owned());
+    }
+    let names: Vec<&str> = failing.iter().map(|n| n.trim()).filter(|n| !n.is_empty()).collect();
+    if names.is_empty() {
+        return failed("name the resources that fail: failing: [web01, web02]".to_owned());
+    }
+    let mut seeds = Vec::new();
+    for name in names {
+        match resolve_name(registry, name) {
+            Ok(id) if !seeds.contains(&id) => seeds.push(id),
+            Ok(_) => {}
+            Err(why) => return failed(why),
+        }
+    }
+    let down = crate::impact::down(registry, model, &seeds);
+    let failing_ids: std::collections::BTreeSet<ResourceId> =
+        seeds.iter().copied().chain(crate::impact::failing_seeds(registry, &seeds)).collect();
+    let name = |id: ResourceId| registry.qualified_name(id);
+
+    // Who each resource down concerns.
+    #[derive(Default)]
+    struct Team {
+        owns: Vec<String>,
+        operates: Vec<String>,
+    }
+    let mut teams: BTreeMap<ResourceId, Team> = BTreeMap::new();
+    let mut systems: BTreeMap<ResourceId, Vec<String>> = BTreeMap::new();
+    let mut unowned = Vec::new();
+    let mut resources = BTreeMap::new();
+    let mut down_names: Vec<String> = Vec::new();
+    for &id in &down {
+        let owner = model.inherited(registry, id, "owner");
+        let operator = model.inherited(registry, id, "operator");
+        let system = model.system_of(registry, id).filter(|&s| s != id);
+        let me = name(id);
+        if let Some(team) = owner {
+            teams.entry(team).or_default().owns.push(me.clone());
+        }
+        if let Some(team) = operator {
+            teams.entry(team).or_default().operates.push(me.clone());
+        }
+        if owner.is_none() && operator.is_none() {
+            unowned.push(me.clone());
+        }
+        if let Some(system) = system {
+            systems.entry(system).or_default().push(me.clone());
+        }
+        resources.insert(
+            me.clone(),
+            json!({
+                "kind": registry.resource(id).kind,
+                "label": label(registry, id),
+                "failing": failing_ids.contains(&id),
+                "owner": owner.map(name),
+                "operator": operator.map(name),
+                "system": system.map(name),
+            }),
+        );
+        down_names.push(me);
+    }
+    down_names.sort();
+    unowned.sort();
+    let mut teams: Vec<(ResourceId, Team)> = teams.into_iter().collect();
+    for (_, team) in &mut teams {
+        team.owns.sort();
+        team.operates.sort();
+    }
+    let concerned =
+        |team: &Team| team.owns.iter().chain(&team.operates).collect::<std::collections::BTreeSet<_>>().len();
+    teams.sort_by(|(a, x), (b, y)| concerned(y).cmp(&concerned(x)).then_with(|| name(*a).cmp(&name(*b))));
+    let mut systems: Vec<(ResourceId, Vec<String>)> = systems.into_iter().collect();
+    for (_, list) in &mut systems {
+        list.sort();
+    }
+    systems.sort_by(|(a, x), (b, y)| y.len().cmp(&x.len()).then_with(|| name(*a).cmp(&name(*b))));
+    json!({
+        "failing": seeds.iter().map(|&id| name(id)).collect::<Vec<_>>(),
+        "why": null,
+        "down": down_names,
+        "teams": teams.iter().map(|(id, team)| json!({
+            "id": name(*id),
+            "label": label(registry, *id),
+            "contact": text_attribute(registry, *id, "contact"),
+            "owns": team.owns,
+            "operates": team.operates,
+        })).collect::<Vec<_>>(),
+        "systems": systems.iter().map(|(id, list)| json!({
+            "id": name(*id),
+            "label": label(registry, *id),
+            "owner": model.inherited(registry, *id, "owner").map(name),
+            "down": list,
+        })).collect::<Vec<_>>(),
+        "unowned": unowned,
+        "resources": resources,
     })
 }
 

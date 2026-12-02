@@ -122,6 +122,10 @@ pub(crate) fn index(compilation: &Compilation, name: &str, playground: bool) -> 
             "path".into(),
             json!({ "href": "../playground/path.html#from={from}&to={to}", "templated": true, "type": "text/html" }),
         );
+        links.insert(
+            "impact".into(),
+            json!({ "href": "../playground/impact.html#failing={failing}", "templated": true, "type": "text/html" }),
+        );
     }
     index
 }

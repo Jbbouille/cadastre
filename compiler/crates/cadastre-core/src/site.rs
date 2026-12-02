@@ -661,7 +661,11 @@ impl Site<'_> {
             None => (String::new(), ""),
         };
         let playground = if self.options.playground {
-            format!("<a href=\"{root}playground/\">{}</a>", self.t("Playground"))
+            format!(
+                "<a href=\"{root}playground/impact.html\">{}</a><a href=\"{root}playground/\">{}</a>",
+                self.t("Failures"),
+                self.t("Playground")
+            )
         } else {
             String::new()
         };
@@ -1706,9 +1710,11 @@ impl Site<'_> {
         }
         if self.options.playground {
             body.push_str(&format!(
-                "<p class=\"actions\"><a href=\"{root}playground/compose.html#around={}\">{}</a></p>\n",
+                "<p class=\"actions\"><a href=\"{root}playground/compose.html#around={}\">{}</a> · <a href=\"{root}playground/impact.html#failing={}\">{}</a></p>\n",
                 esc(&id),
-                self.t("Compose a view around it")
+                self.t("Compose a view around it"),
+                esc(&id),
+                self.t("Simulate its failure")
             ));
         }
         if record["incomplete"] == true {

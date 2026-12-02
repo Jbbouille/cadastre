@@ -72,6 +72,13 @@ pub fn definitions() -> Value {
             "description": "Runs the checks of the project, or one of them: passed or failed, what was selected against what was expected, and what fails it.",
             "inputSchema": object(json!({ "name": text("one check only (optional)") }), &[]),
         },
+        {
+            "name": "simulate_failure",
+            "description": "A scenario of failures: the resources named fail together (servers, a site, a system failing as what it contains), as `failing: [web01, web02]` in a view. What is unavailable then, those failing included, and the teams it concerns, owning or operating one of them (inherited from a parent), the team with the most first; the systems concerned; what is down without a team.",
+            "inputSchema": object(json!({
+                "failing": { "type": "array", "items": { "type": "string" }, "description": "the resources failing together: their names, or suffixes of their qualified names" },
+            }), &["failing"]),
+        },
     ])
 }
 
@@ -107,6 +114,20 @@ pub fn call(directory: &Path, name: &str, arguments: &Value) -> Result<Value, St
         "run_checks" => {
             let (compilation, files) = compile(&project, None);
             run_checks(&compilation, &files, argument("name").as_deref())
+        }
+        "simulate_failure" => {
+            let failing: Vec<String> = arguments
+                .get("failing")
+                .and_then(Value::as_array)
+                .ok_or("failing is required: a list of names")?
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            let impact = cadastre_core::api::impact(&compile(&project, None).0, &failing);
+            match impact["why"].as_str() {
+                Some(why) => Err(why.to_owned()),
+                None => Ok(impact),
+            }
         }
         _ => Err(format!("unknown tool: {name}")),
     }
