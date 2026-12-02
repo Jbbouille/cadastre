@@ -18,6 +18,7 @@
 | `check_view(text)` | the diagnostics of a proposed view or check (a block, or the clauses of a view alone), compiled with the project |
 | `eval_view(name \| text, format?)` | what a view selects: nodes, frames, edges; with a format, its rendering (`text`, `mermaid`, `markdown`…) |
 | `run_checks(name?)` | the checks: passed or failed, what fails them |
+| `simulate_failure(failing)` | a scenario: what is unavailable when these fail together, the teams it concerns (owner, operator), the systems, what is down without a team |
 
 Results are capped at 200 nodes, edges or links, with their totals, so that a large project does not fill the context of the agent. The records are those of the [JSON model](api.md), the same as the export and the API of the site.
 

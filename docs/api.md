@@ -41,7 +41,7 @@ The API is read by following its links, from `api/index.json`: no path is to be 
 
 | In | `_links` |
 |---|---|
-| `index.json` | `project`, `schema`, `kinds`, `resources`, `links`, `views`, `checks`, `search`, the pages of the site (`site`, `help`), the guide for agents (`agents`, `AGENTS.md`), `audience` in the site of an audience, and with the playground: `playground`, `compiler` (`cadastre.js`), `compiler_module` (`cadastre_wasm.wasm`), `sources` (`playground/project.json`, the sources the compiler reads) and the template `path` (`path.html#from={from}&to={to}`), and templates (`"templated": true`): `resource` (`resources/{id}.json`), `link`, `kind`, `view` |
+| `index.json` | `project`, `schema`, `kinds`, `resources`, `links`, `views`, `checks`, `search`, the pages of the site (`site`, `help`), the guide for agents (`agents`, `AGENTS.md`), `audience` in the site of an audience, and with the playground: `playground`, `compiler` (`cadastre.js`), `compiler_module` (`cadastre_wasm.wasm`), `sources` (`playground/project.json`, the sources the compiler reads) the template `path` (`path.html#from={from}&to={to}`) and the template `impact` (`impact.html#failing={failing}`, a scenario of failures and the teams it concerns), and templates (`"templated": true`): `resource` (`resources/{id}.json`), `link`, `kind`, `view` |
 | a resource | `self`, `page` (its HTML page), `kind`, the resources it names (`parent`, `owner`, `operator`, `site`, `system`, `path`, `children`, `hosts`, `members`, `runs_here`, `failures`, `takes_down`), `references` by key (`on`, `pool`, the reference keys of the project), `outgoing` and `incoming` (each link, `with` its other end) |
 | a link | `self`, `page`, `source`, `target`, `carries`, `through` |
 | a view | `self`, `page`; each node to its `resource`, each frame of a resource to it, each edge to its `source`, `target` and `links` |
@@ -145,6 +145,8 @@ const way = cadastre.path(project, "web01", "erp01");
 ```
 
 `steps` are the devices between the two ends, in order, each with its variants (redundant switches); `resources` gives the kind and label of each, the firewalls being of kind `firewall`; when there is no path, `found` is `false` and `why` says what is missing (`no router nor firewall routes subnet aws-paris.prod.dmz (declare its gateway)`). The page `playground/path.html#from=web01&to=erp01` draws it for a person, and `&embed` leaves the drawing alone, for an `<iframe>`. The record in detail, and the other ways to it: [the guide for agents](api-agents.md), § 5.
+
+**Several resources failing together, and the teams it concerns.** `cadastre.impact(project, ["web01", "web02"])`, in the same module, gives what a scenario takes down (`down`, those failing included), the teams owning or operating one of them (`teams`: `id`, `label`, `contact`, `owns`, `operates`, the team with the most first), the `systems` concerned, what is down without a team (`unowned`), and the kind, label, owner, operator and system of each, with whether it is one of those failing (`resources`); `why` when there is no answer (an unknown name), the lists then empty. The page `playground/impact.html#failing=web01,web02` shows it for a person. See [the guide for agents](api-agents.md), § 5.
 
 ## `schema.json`
 

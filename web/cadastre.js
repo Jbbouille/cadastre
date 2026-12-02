@@ -64,6 +64,25 @@ export class Cadastre {
   }
 
   /**
+   * What a scenario of failures takes down and whom it concerns: the resources of `failing` fail
+   * together, as `failing: [web01, web02]` in a view. `down` every resource unavailable then (those
+   * failing included), `teams` the teams owning or operating one of them (`owns`, `operates`), the
+   * team with the most first, `systems`, `unowned`, and the kind, label, owner, operator, system of
+   * each in `resources`; `why` when there is no answer, the lists then empty (see
+   * `cadastre_core::api::impact`, `docs/api-agents.md`).
+   * @param {{ files: { path: string, text: string }[], modules?: object[] }} project as `project.json` gives it
+   * @param {string[]} failing qualified names, or names as written in a view
+   * @returns {{ failing: string[], why: string | null, down: string[],
+   *   teams: { id: string, label: string | null, contact: string | null, owns: string[], operates: string[] }[],
+   *   systems: { id: string, label: string | null, owner: string | null, down: string[] }[], unowned: string[],
+   *   resources: Record<string, { kind: string, label: string | null, failing: boolean, owner: string | null,
+   *   operator: string | null, system: string | null }> }}
+   */
+  impact(project, failing) {
+    return this.build({ files: project.files, modules: project.modules ?? [], view: "\u0000", formats: [], impact: { failing } }).impact;
+  }
+
+  /**
    * The views of a `.cav` text, clause by clause, with their ranges in string indices: what the
    * composer of views rewrites (see `cadastre_core::compose::parts`).
    * @param {string} text

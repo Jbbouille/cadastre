@@ -81,6 +81,8 @@ const FR: &[(&str, &str)] = &[
     ("+ New view", "+ Nouvelle vue"),
     ("Change it in the composer", "La modifier dans l'éditeur"),
     ("Compose a view around it", "Composer une vue autour"),
+    ("Simulate its failure", "Simuler sa panne"),
+    ("Failures", "Pannes"),
     // The default theme in the legends of the diagrams.
     ("Assumed link", "Lien supposé"),
     ("Doubtful link", "Lien douteux"),

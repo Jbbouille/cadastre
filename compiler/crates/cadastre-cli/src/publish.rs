@@ -23,6 +23,7 @@ const PAGE: &[&str] = &[
     "compose.html",
     "compose.js",
     "path.html",
+    "impact.html",
     "cadastre.js",
     "movable.js",
     "zoom.js",

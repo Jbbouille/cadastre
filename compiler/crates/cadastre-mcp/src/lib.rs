@@ -137,7 +137,7 @@ mod tests {
         assert!(handle(Path::new("."), &notification.to_string()).is_none());
         let list =
             handle(Path::new("."), &json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }).to_string()).unwrap();
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 8);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 9);
     }
 
     #[test]
@@ -165,5 +165,10 @@ mod tests {
         let keys = call("list_keys", json!({ "kind": "servr" }));
         assert_eq!(keys["isError"], true);
         assert!(keys["content"][0]["text"].as_str().unwrap().contains("did you mean server?"));
+        let impact = call("simulate_failure", json!({ "failing": ["web01"] }))["structuredContent"].clone();
+        let teams: Vec<&str> = impact["teams"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
+        assert!(teams.contains(&"ops") && teams.contains(&"sales-team"), "{impact}");
+        let unknown = call("simulate_failure", json!({ "failing": ["nowhere"] }));
+        assert_eq!(unknown["isError"], true);
     }
 }

@@ -40,6 +40,8 @@
 //! asked (what it draws and the links it loses), `"variants": "<view>"` adds `variants`, what the
 //! views written after that one in its file would draw against it; `"path": { "from": "web01", "to":
 //! "erp01" }` adds `path`, the network path between two resources (`cadastre_core::api::path`);
+//! `"impact": { "failing": ["web01", "web02"] }` adds `impact`, what these failing together take
+//! down and the teams it concerns (`cadastre_core::api::impact`);
 //! `compose_parts(ptr, len)` takes the text of a
 //! `.cav` file and returns its views clause by clause, with their ranges in UTF-16 code units
 //! (see `cadastre_core::compose`).
@@ -88,6 +90,14 @@ struct Request {
     /// The network path between two resources, in `path` of the response.
     #[serde(default)]
     path: Option<PathRequest>,
+    /// What a scenario of failures takes down and whom it concerns, in `impact` of the response.
+    #[serde(default)]
+    impact: Option<ImpactRequest>,
+}
+
+#[derive(Deserialize)]
+struct ImpactRequest {
+    failing: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -125,6 +135,8 @@ struct Response {
     variants: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    impact: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -256,6 +268,7 @@ pub fn run(request: &str) -> String {
     };
     let variants = request.variants.as_deref().and_then(|base| cadastre_core::compose::variants(&compilation, base));
     let path = request.path.as_ref().map(|p| cadastre_core::api::path(&compilation, &p.from, &p.to));
+    let impact = request.impact.as_ref().map(|i| cadastre_core::api::impact(&compilation, &i.failing));
     let response = Response {
         summary: ResponseSummary {
             errors: summary.errors,
@@ -294,6 +307,7 @@ pub fn run(request: &str) -> String {
         insight,
         variants,
         path,
+        impact,
     };
     serde_json::to_string(&response).expect("the response is serializable")
 }
@@ -503,6 +517,21 @@ mod tests {
         assert_eq!(response["path"]["found"], true, "{response}");
         assert_eq!(response["path"]["devices"], serde_json::json!(["s.sw"]), "{response}");
         assert_eq!(response["path"]["resources"]["s.sw"]["kind"], "switch");
+    }
+
+    #[test]
+    fn gives_what_a_scenario_takes_down_and_whom_it_concerns() {
+        let request = serde_json::json!({
+            "files": [{ "path": "a.ca", "text": "team t
+server web01
+server web02
+app a { owner: t, on: [web01, web02] }
+" }],
+            "formats": [], "impact": { "failing": ["web01", "web02"] }
+        });
+        let response: serde_json::Value = serde_json::from_str(&run(&request.to_string())).unwrap();
+        assert_eq!(response["impact"]["down"], serde_json::json!(["a", "web01", "web02"]), "{response}");
+        assert_eq!(response["impact"]["teams"][0]["owns"], serde_json::json!(["a"]), "{response}");
     }
 
     #[test]
