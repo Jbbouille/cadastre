@@ -45,12 +45,16 @@ jobs:
       - name: Playground
         run: python3 web/build-playground.py --wasm compiler/target/wasm32-unknown-unknown/wasm/cadastre_wasm.wasm --out site/playground
       # The site of each example, as a team would publish its own project; the playground of each
-      # one beside it, read-only on that project.
+      # one beside it, read-only on that project. The reference example declares audiences
+      # (examples/reference/cadastre.toml): its site at reference/ is that of the one reading
+      # everything, and reference-audiences/ holds the site of each audience behind the page
+      # listing them, as `cadastre site` writes them.
       - name: Sites
         run: |
           cadastre=compiler/target/release/cadastre
           $cadastre site examples/retail --out site/retail --playground site/playground --title "Retail"
-          $cadastre site examples/reference --out site/reference --playground site/playground --title "Reference"
+          $cadastre site examples/reference --out site/reference --audience everything --playground site/playground --title "Reference"
+          $cadastre site examples/reference --out site/reference-audiences --playground site/playground --title "Reference"
           $cadastre site examples/tutorial --out site/tutorial --playground site/playground --title "Tutorial"
       # The home page: its code colored by the grammar of the language, its gallery filled from
       # the views of the examples.

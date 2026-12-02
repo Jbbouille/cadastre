@@ -206,6 +206,18 @@ if (/[#&?](example|view|q)=/.test(location.hash)) location.replace("playground/"
 
 <section>
   <div class="wrap">
+    <h2>A site per kind of reader</h2>
+    <p class="sub">Not every reader of the map should read all of it: the applications and their data are for many, the servers, the addresses and the firewalls for few. Declare audiences in <code>cadastre.toml</code>, and <code>cadastre site</code> publishes a site for each, behind a page listing them; the web server in front says who opens which, a role per folder. On <code>master</code>, in the next release.</p>
+    <div class="grid3">
+      <div class="card"><h3>What an audience reads</h3><p>The resources of the kinds it lists (<code>kinds = ["system", "app", "database", "data"]</code>), the links between them, the views and the checks about nothing else. Its site says it is a part of the project: what is absent there is not published, it may well exist.</p></div>
+      <div class="card"><h3>What it does not</h3><p>The other kinds, and everything that names them: where an app runs, the devices a flow goes through, what fails with what. A view drawing one of them is left out whole, never drawn with holes. The keys of <code>hide</code> (an address, a URL) are taken out of every record, column and label.</p></div>
+      <div class="card"><h3>The Reference example, twice</h3><p>Published for two audiences: <a href="reference-audiences/">the page listing them</a>, <a href="reference-audiences/applications/">the applications and their data</a> (15 resources of 38, and <a href="reference-audiences/applications/audience.html">what it leaves out</a>), <a href="reference-audiences/everything/">the whole map</a>. <a href="https://github.com/Jbbouille/cadastre/blob/master/docs/audiences.md">How to publish for audiences</a>, with nginx and an identity provider.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
     <h2>A small example</h2>
     <p class="sub">The project of the tutorial: one site, one system, its flows. Its <code>apps</code> view is five lines, and the compiler draws the diagram from them.</p>
     <div class="example">
@@ -404,8 +416,8 @@ if (/[#&?](example|view|q)=/.test(location.hash)) location.replace("playground/"
       </div>
       <div class="card">
         <h3>Reference</h3>
-        <p>The complete example of the guide: every construct of the language, from racks and VPN tunnels to checks.</p>
-        <p class="actions"><a class="main" href="reference/">Browse the site</a><a href="playground/#example=reference">Open in the playground</a></p>
+        <p>The complete example of the guide: every construct of the language, from racks and VPN tunnels to checks, and two audiences.</p>
+        <p class="actions"><a class="main" href="reference/">Browse the site</a><a href="reference-audiences/">Its audiences</a><a href="playground/#example=reference">Open in the playground</a></p>
       </div>
     </div>
   </div>
