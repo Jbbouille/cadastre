@@ -544,6 +544,10 @@ pub fn view(compilation: &Compilation, files: &[SourceFile], view: &View) -> Res
         map.insert("frames".to_owned(), Value::Array(frames));
         map.insert("edges".to_owned(), Value::Array(edges));
         map.insert("diagnostics".to_owned(), Value::Array(warnings));
+        // The keys its audience does not read, taken out of its columns or its labels.
+        if let Some(keys) = compilation.audience().and_then(|publication| publication.without_keys.get(&view.name)) {
+            map.insert("without_keys".to_owned(), json!(keys));
+        }
     }
     Ok(record)
 }

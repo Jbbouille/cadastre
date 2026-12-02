@@ -1251,7 +1251,7 @@ impl Site<'_> {
         );
         row(
             "api/views/<name>.json",
-            "a view evaluated: name, title, description, formats, declared, then nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics; absent while the project has errors",
+            "a view evaluated: name, title, description, formats, declared, then nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics, and without_keys in the site of an audience (the keys taken out of its columns and labels); absent while the project has errors",
             example_view.map(|name| format!("api/views/{}.json", file_name(&name))),
         );
         row(
@@ -1314,7 +1314,7 @@ impl Site<'_> {
                     [
                         "The resources of the other kinds, and what is within them.",
                         "What names them: the key of a resource or of a link designating one of them (what an application runs on, the devices a flow goes through), and what the compiler deduces through them.",
-                        "The views drawing one of them, and the checks on them: a view is published whole or not at all.",
+                        "The views drawing one of them or written with its name, and the checks on them: a view is published whole or not at all.",
                     ]
                     .map(|text| self.t(text).to_owned()),
                 );
@@ -1324,7 +1324,7 @@ impl Site<'_> {
                     publication.hide.iter().map(|key| format!("<code>{}</code>", esc(key))).collect();
                 left_out.push(format!(
                     "{} {}",
-                    self.t("These keys of the resources and of the links, and the views and checks written with one of them:"),
+                    self.t("These keys of the resources and of the links, wherever they are written: a view showing one in a column or a label is published without it, a view or a check filtering or grouping on one is not published:"),
                     keys.join(", ")
                 ));
             }
@@ -1432,6 +1432,18 @@ impl Site<'_> {
                     None => body.push_str(&format!("<pre class=\"dot\">{}</pre>\n", esc(&dot))),
                 }
             }
+        }
+        // Published for an audience that does not read some of the keys it shows.
+        let without: Vec<String> =
+            strings(&view["without_keys"]).iter().map(|key| format!("<code>{}</code>", esc(key))).collect();
+        if !without.is_empty() {
+            body.push_str(&format!(
+                "<p class=\"muted\">{} {}</p>\n",
+                self.t(
+                    "Published without the keys this site does not publish, taken out of its columns or its labels:"
+                ),
+                without.join(", ")
+            ));
         }
         for warning in view["diagnostics"].as_array().into_iter().flatten() {
             body.push_str(&format!("<p class=\"warning\">{}</p>\n", esc(&text(&warning["message"]))));
