@@ -492,6 +492,14 @@ view ports-table {
     assert_eq!(why["by-port"], "it is written with the key port");
     let site = site_of(&published, &files);
     assert!(site.contains_key("views/ports-table.html") && site.contains_key("views/labelled.html"));
+    // Its readers are told, on its page and in its record; the author, in the publication.
+    assert_eq!(json(&site, "api/views/ports-table.json")["without_keys"], serde_json::json!(["port"]));
+    assert_eq!(json(&site, "api/views/labelled.json")["without_keys"], serde_json::json!(["exchange", "port"]));
+    assert!(site["views/ports-table.html"].contains("Published without the keys this site does not publish, taken out of its columns or its labels: <code>port</code>"));
+    assert_eq!(published.audience().unwrap().without_keys["ports-table"], ["port"]);
+    // A view showing no hidden key says nothing of the kind.
+    assert!(json(&site, "api/views/apps.json").get("without_keys").is_none());
+    assert!(!site["views/apps.html"].contains("Published without the keys"));
     assert!(site.values().all(|content| !content.contains("8443")));
     // The whole project keeps the view as written.
     assert_eq!(

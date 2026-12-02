@@ -200,7 +200,8 @@ The short record (what `resources.json` and `kinds/<kind>.json` list, with `pare
 - `nodes`: `id`, `kind`, `label`, `frame` (the id of its innermost frame);
 - `frames`: `id`, `title`, `resource` (the qualified name the frame stands for, or null for a zone or a value), `in` (the frame it is in);
 - `edges`: `source`, `target`, `relation` (null for a flow), `ports`, `layers`, `carries`, `through`, `through_steps` (the way as steps, each with its variants), `step`, `links` (the `id` of each link the edge draws), `exchange` (`push`, `pull`, `both`, or null), `reversed` (drawn from its target to its source: a `pull` with `orientation: data`);
-- `diagnostics`: the warnings of the evaluation.
+- `diagnostics`: the warnings of the evaluation;
+- `without_keys`, in the site of an audience only, when the view shows keys the audience does not read: those keys, taken out of its `columns`, `node_labels` or `edge_labels`.
 
 A view is not evaluated while the project has errors: the file is then absent from the site, and `project.json` counts them (`errors`) and lists them among its `diagnostics`. A failing check is not one of them, though its diagnostic has the severity of the check (`error` by default): the views are evaluated, and `checks.json` gives it as `failed`.
 

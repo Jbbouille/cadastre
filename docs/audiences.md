@@ -70,7 +70,7 @@ The project is compiled whole: the checks, the views and what the compiler deduc
 | The views drawing one of them | **a view is published whole or not at all**: as a node, as a frame (`group-by site`), as the end of an edge it is lifted from, in its failure scenario, on its network path. A drawing with holes would be read as the truth |
 | The views and checks written with the name of one of them | `select app where failures has fw01` draws applications only, and says of each that it is behind `fw01`. The strings and comments of a view are not read for this, nor its own name and the names of its zones: its title and description are the words of its authors, and `zone hq "Headquarters" [shop]` names a frame, not the site `hq`. The reason the command gives is the name as the compiler resolved it (`it is written with the name of pool serveurs-magasins`) |
 | The checks about them | a check selecting a kind that is not published, or whose result names a resource that is not; a check on edges without a `select` is kept when some of the edges it is about are between published resources |
-| The keys of `hide` | on every resource and link: in their records, on their pages, in the labels and the tooltips of the diagrams. A view showing one in a column or a label (`columns`, `node_labels`, `edge_labels`) is published without it: `columns: [label, url, description]` becomes `[label, description]`; a table whose columns are all hidden keys is left out, being another table. A view or a check written with one elsewhere, in a filter, a grouping or a pivot (`group`, `count`, `rows`), is left out: `select app where exists(url)` says which applications have one |
+| The keys of `hide` | on every resource and link: in their records, on their pages, in the labels and the tooltips of the diagrams. A view showing one in a column or a label (`columns`, `node_labels`, `edge_labels`) is published without it: `columns: [label, url, description]` becomes `[label, description]`; a table whose columns are all hidden keys is left out, being another table. Its page says which keys it was published without, as its record does (`without_keys` in `api/views/<name>.json`). A view or a check written with one elsewhere, in a filter, a grouping or a pivot (`group`, `count`, `rows`), is left out: `select app where exists(url)` says which applications have one |
 | The diagnostics of the compiler | all of them: a message names what it is about. A project with errors says it has some, and publishes neither a view nor a check |
 | The playground | it holds the sources of the project and the compiler: the composer of views and the network path between two resources with it |
 | The files of the project | `project.json` lists the files something published is declared in, and the names of the modules |
@@ -98,6 +98,7 @@ The command says, for each audience, what its site holds and what it leaves out,
 ```
 applications: 15 of 38 resources, 5 of 5 links, 10 of 20 views, 2 of 8 checks
   without the keys: host, ip, url
+  view eai-flows is published without the keys: url
   view network is not published: it draws server aws-paris.prod.dmz.web01
   view fw01-failure is not published: it is written with the name of firewall paris-dc1.fw01
   check supported-os is not published: it selects the kind server

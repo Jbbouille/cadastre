@@ -164,8 +164,12 @@ const FR: &[(&str, &str)] = &[
     ),
     ("Not published here", "Non publié ici"),
     (
-        "These keys of the resources and of the links, and the views and checks written with one of them:",
-        "Ces clés des ressources et des liens, et les vues et vérifications écrites avec l'une d'elles :",
+        "These keys of the resources and of the links, wherever they are written: a view showing one in a column or a label is published without it, a view or a check filtering or grouping on one is not published:",
+        "Ces clés des ressources et des liens, partout où elles sont écrites : une vue qui en affiche une dans une colonne ou une étiquette est publiée sans elle, une vue ou une vérification qui filtre ou regroupe sur l'une d'elles n'est pas publiée :",
+    ),
+    (
+        "Published without the keys this site does not publish, taken out of its columns or its labels:",
+        "Publiée sans les clés que ce site ne publie pas, retirées de ses colonnes ou de ses étiquettes :",
     ),
     ("Without the keys:", "Sans les clés :"),
     (
@@ -177,8 +181,8 @@ const FR: &[(&str, &str)] = &[
         "Ce qui les nomme : la clé d'une ressource ou d'un lien qui désigne l'une d'elles (ce sur quoi tourne une application, les équipements qu'un flux traverse), et ce que le compilateur déduit à travers elles.",
     ),
     (
-        "The views drawing one of them, and the checks on them: a view is published whole or not at all.",
-        "Les vues qui dessinent l'une d'elles, et les vérifications qui portent sur elles : une vue est publiée entière ou pas du tout.",
+        "The views drawing one of them or written with its name, and the checks on them: a view is published whole or not at all.",
+        "Les vues qui dessinent l'une d'elles ou sont écrites avec son nom, et les vérifications qui portent sur elles : une vue est publiée entière ou pas du tout.",
     ),
     (
         "The diagnostics of the compiler, and the playground with the sources of the project.",
@@ -304,8 +308,8 @@ const FR: &[(&str, &str)] = &[
         "chaque lien, ses deux bouts nommés : source, target, id, name, port, layers, carries, through, attributes, declared",
     ),
     (
-        "a view evaluated: name, title, description, formats, declared, then nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics; absent while the project has errors",
-        "une vue évaluée : name, title, description, formats, declared, puis nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics ; absente tant que le projet a des erreurs",
+        "a view evaluated: name, title, description, formats, declared, then nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics, and without_keys in the site of an audience (the keys taken out of its columns and labels); absent while the project has errors",
+        "une vue évaluée : name, title, description, formats, declared, puis nodes (id, kind, label, frame), frames (id, title, resource, in), edges (source, target, relation, ports, layers, carries, through, through_steps, step, links, exchange, reversed), diagnostics, et without_keys dans le site d'une audience (les clés retirées de ses colonnes et étiquettes) ; absente tant que le projet a des erreurs",
     ),
     (
         "the checks and their results: name, severity, message, declared, result (passed, failed, cannot be evaluated, nothing to run, not run), summary, selected, failing (item, declared)",

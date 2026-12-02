@@ -29,7 +29,7 @@
 //!
 //! The texts written by the authors (a description, a label, a note) are published as written.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
 
@@ -101,6 +101,9 @@ pub struct Publication {
     /// The qualified names of the resources published.
     published: HashSet<String>,
     pub withheld: Withheld,
+    /// The views published without keys it hides, by name, with those keys: a column or a label
+    /// taken out. Its readers are told, on the page and in the record of the view.
+    pub without_keys: BTreeMap<String, Vec<String>>,
 }
 
 impl Publication {
@@ -147,23 +150,33 @@ impl Publication {
         })
     }
 
-    /// Whether an item of `columns`, `node_labels` or `edge_labels` shows a key not published:
-    /// one of the steps of its path (`on.fqdn`, `count(url)`), its header (`as …`) left out.
-    fn shows_hidden(&self, item: &str) -> bool {
+    /// The keys it hides an item of `columns`, `node_labels` or `edge_labels` shows.
+    fn hidden_in(&self, item: &str) -> Vec<String> {
         let path = item.split(" as ").next().unwrap_or(item);
-        path.split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_'))).any(|step| self.hide.contains(step))
+        path.split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_')))
+            .filter(|step| self.hide.contains(*step))
+            .map(str::to_owned)
+            .collect()
     }
 
     /// A view as its audience reads it: the keys it hides taken out of the options that only show
-    /// keys (`columns`, `node_labels`, `edge_labels`), the rest as written. `Err` with why when
-    /// every column of a table is a key it hides: the table would be another one.
-    fn shown_view(&self, view: &View) -> Result<View, String> {
+    /// keys (`columns`, `node_labels`, `edge_labels`), the rest as written; with the keys taken
+    /// out. `Err` with why when every column of a table is a key it hides: the table would be
+    /// another one.
+    fn shown_view(&self, view: &View) -> Result<(View, BTreeSet<String>), String> {
         let mut shown = view.clone();
-        let Some(render) = &mut shown.render else { return Ok(shown) };
+        let mut taken = BTreeSet::new();
+        let Some(render) = &mut shown.render else { return Ok((shown, taken)) };
         for option in render.options.iter_mut().filter(|option| SHOWING.contains(&option.key.as_str())) {
             let items: Vec<Literal> = option.value.items().into_iter().cloned().collect();
-            let kept: Vec<Literal> =
-                items.iter().filter(|item| !self.shows_hidden(&crate::query::value_text(item))).cloned().collect();
+            let mut kept = Vec::new();
+            for item in items.iter() {
+                let hidden = self.hidden_in(&crate::query::value_text(item));
+                if hidden.is_empty() {
+                    kept.push(item.clone());
+                }
+                taken.extend(hidden);
+            }
             if kept.len() == items.len() {
                 continue;
             }
@@ -173,7 +186,7 @@ impl Publication {
             let raw = format!("[{}]", kept.iter().map(|item| item.raw.as_str()).collect::<Vec<_>>().join(", "));
             option.value = Literal { raw, kind: ValueKind::List(kept), span: option.value.span };
         }
-        Ok(shown)
+        Ok((shown, taken))
     }
 
     /// The first word of the code of a view or a check that is a key not published.
@@ -482,6 +495,7 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
             names: HashSet::new(),
             published: HashSet::new(),
             withheld: Withheld::default(),
+            without_keys: BTreeMap::new(),
         }));
         return Ok(published);
     }
@@ -580,6 +594,7 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
         names,
         published,
         withheld: Withheld::default(),
+        without_keys: BTreeMap::new(),
     };
 
     let kept = |ids: &[ResourceId]| ids.iter().copied().filter(|&id| shown(id)).collect::<Vec<_>>();
@@ -717,6 +732,7 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
         }
     }
     // The views and the checks, evaluated on the whole project: published whole or not at all.
+    let mut without_keys = BTreeMap::new();
     let mut plans = compilation.plans.clone();
     plans.views.clear();
     plans.checks.clear();
@@ -731,7 +747,12 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
         };
         match why.map(Err).unwrap_or_else(|| publication.shown_view(view)) {
             Err(why) => withheld.views.push((view.name.clone(), why)),
-            Ok(shown) => plans.views.push(shown),
+            Ok((shown, taken)) => {
+                if !taken.is_empty() {
+                    without_keys.insert(shown.name.clone(), taken.into_iter().collect());
+                }
+                plans.views.push(shown)
+            }
         }
     }
     for (index, check) in compilation.plans.checks.iter().enumerate().filter(|_| !errors) {
@@ -756,7 +777,7 @@ pub fn publish(compilation: &Compilation, files: &[SourceFile], audience: &Audie
         diagnostics,
         modules: compilation.modules.clone(),
         language: compilation.language,
-        publication: Some(Box::new(Publication { withheld, ..publication })),
+        publication: Some(Box::new(Publication { withheld, without_keys, ..publication })),
     })
 }
 

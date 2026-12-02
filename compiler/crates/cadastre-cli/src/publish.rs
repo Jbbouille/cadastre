@@ -352,6 +352,9 @@ fn report(whole: &Compilation, published: &Compilation, lines: &mut Vec<String>)
     for key in &withheld.unused_keys {
         lines.push(format!("  the key {key} is hidden, and no resource nor link has it"));
     }
+    for (view, keys) in &publication.without_keys {
+        lines.push(format!("  view {view} is published without the keys: {}", keys.join(", ")));
+    }
     for (view, why) in &withheld.views {
         lines.push(format!("  view {view} is not published: {why}"));
     }
