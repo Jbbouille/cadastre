@@ -42,6 +42,15 @@
   .word.fixed { padding-right: 8px; }
   .word button { border: none; background: transparent; padding: 0 3px; color: var(--muted); line-height: 1; font-size: 14px; }
   .word button:hover { color: var(--error); }
+  /* A word dragged: where it goes, in the sentence or on the diagram. */
+  .word.movable { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .word.before, .word.after { position: relative; }
+  .word.before::before, .word.after::after { content: ""; position: absolute; top: -1px; bottom: -1px; width: 3px; border-radius: 2px; background: var(--added); }
+  .word.before::before { left: -6px; } .word.after::after { right: -6px; }
+  .droppable { outline: 2px dashed var(--added); outline-offset: -2px; }
+  body.dragging, body.dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  #dragged { position: fixed; z-index: 10; padding: 1px 10px; border: 1px solid var(--added); border-radius: 999px; background: var(--bg);
+             font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none; }
   #sentence .swap { border: none; background: transparent; padding: 0 2px; color: var(--muted); }
   #sentence .swap:hover { color: var(--accent); }
   /* The diagram. */
