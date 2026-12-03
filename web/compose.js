@@ -5,8 +5,8 @@
 // its ×), its diagram, and the proposals: the views one word away from it, a kind more, a layer
 // of links, a level of frames, the links lifted. The compiler evaluates them all (`variants`);
 // those that are valid and change the drawing are proposed, with what they add. Pointing at one
-// draws it, what it adds outlined; a click takes it. The code of the view stays the source of
-// truth (the compiler gives each clause with where it is written: `cadastre.parts`), folded
+// draws it, what it adds outlined; a click takes it, or a drag, to its place in the sentence. The
+// code of the view stays the source of truth (the compiler gives each clause with where it is written: `cadastre.parts`), folded
 // until asked, for what the words do not say.
 import { load } from "./cadastre.js";
 
@@ -57,7 +57,7 @@ const LANGUAGES = {
     "Take out": "Retirer",
     "Swap these two levels": "Inverser ces deux niveaux",
     // The proposals.
-    "Point at a word to see what it changes, click to take it.": "Pointez un mot pour voir ce qu'il change, cliquez pour le prendre.",
+    "Point at a word to see what it changes, click to take it or drag it to its place.": "Pointez un mot pour voir ce qu'il change, cliquez pour le prendre ou glissez-le à sa place.",
     "Nothing more to propose: the code says the rest.": "Rien de plus à proposer : le code dit le reste.",
     "Show also": "Montrer aussi",
     "Link by": "Relier par",
@@ -498,13 +498,21 @@ function sentence() {
   const setSelect = (s) => withClause("select", selectText(s));
   const setEdges = (e) => withClause("edges", edgesText(e));
   const setRender = (r) => withClause("render", renderText(r, parts.indent));
-  // A word, taken out by its ×: pointing at the × shows the view without it.
-  const word = (label, without) => {
+  // A word, taken out by its ×: pointing at the × shows the view without it. One of a `list` is
+  // dragged to another place in it.
+  const word = (label, without, list = null) => {
     const chip = h("span", { className: `word${without ? "" : " fixed"}` }, h("span", { textContent: label, title: label }));
     if (without) {
       const button = h("button", { textContent: "×", title: t("Take out") });
       offer(button, () => ({ label: `− ${label}`, text: without() }));
       chip.append(button);
+    }
+    if (list) {
+      chip.dataset.item = label;
+      if (LISTS[list].items(parts).length > 1) {
+        chip.classList.add("movable");
+        draggable(chip, () => ({ label, list }));
+      }
     }
     return chip;
   };
@@ -518,14 +526,14 @@ function sentence() {
     lines.push(h("div", { className: "line" }, keyword(key), word(attribute.raw, () => remove(state.text, attribute.range))));
   }
 
-  const kinds = select.kinds.map((kind) => word(kind, select.kinds.length > 1 ? () => setSelect({ ...select, kinds: select.kinds.filter((k) => k !== kind) }) : null));
+  const kinds = select.kinds.map((kind) => word(kind, select.kinds.length > 1 ? () => setSelect({ ...select, kinds: select.kinds.filter((k) => k !== kind) }) : null, "select"));
   lines.push(h("div", { className: "line" }, keyword("select"), kinds,
     select.where ? [plain("where"), word(select.where, () => setSelect({ ...select, where: null }))] : null,
     select.with_ends ? word("with ends", () => setSelect({ ...select, with_ends: false })) : null,
     select.without_isolated ? word("without isolated", () => setSelect({ ...select, without_isolated: false })) : null));
 
   if (parts.edges) {
-    const layers = edges.main.layers.map((layer) => word(layer, () => setEdges({ ...edges, main: { ...edges.main, layers: edges.main.layers.filter((l) => l !== layer) } })));
+    const layers = edges.main.layers.map((layer) => word(layer, () => setEdges({ ...edges, main: { ...edges.main, layers: edges.main.layers.filter((l) => l !== layer) } }), "edges"));
     const lifted = edges.main.lift !== null && edges.main.layers.length;
     lines.push(h("div", { className: "line" }, keyword("edges"),
       lifted ? plain("lift(") : null, layers,
@@ -548,7 +556,7 @@ function sentence() {
         });
         items.push(swap);
       }
-      items.push(word(level, () => setSelect({ ...select, group_by: levels.filter((l) => l !== level) })));
+      items.push(word(level, () => setSelect({ ...select, group_by: levels.filter((l) => l !== level) }), "group-by"));
     });
     lines.push(h("div", { className: "line" }, keyword("group-by"), items));
   }
@@ -558,6 +566,8 @@ function sentence() {
       render.options.map((o) => word(`${o.key}: ${o.value.replace(/\s+/g, " ")}`, () => setRender(withOption(render, o.key, ""))))));
   }
   root.replaceChildren(...lines);
+  // The line of each list, where its words are dropped.
+  for (const line of lines) line.dataset.list = line.firstElementChild.textContent;
 }
 
 // ——— The proposals: the views one word away, those that change the drawing ———
@@ -571,17 +581,18 @@ function candidates(parts) {
   const list = [];
   // The groups that change the drawing shown.
   const groups = GROUPS_OF[current.format];
-  const add = (group, label, text, test) => { if (text !== state.text && (!groups || groups.includes(group))) list.push({ group, label, text, test }); };
+  // `into`: the list of the sentence its word goes to, dropped at a place of it.
+  const add = (group, label, text, test, into = null) => { if (text !== state.text && (!groups || groups.includes(group))) list.push({ group, label, text, test, list: into }); };
   const short = (id) => id.split(".").pop();
   const setSelect = (s, text) => withClause("select", selectText(s), text);
   const setEdges = (e, text) => withClause("edges", edgesText(e), text);
   const setRender = (r) => withClause("render", renderText(r, parts.indent));
 
   for (const { kind, within } of facts.kinds) {
-    if (!within && !select.kinds.includes(kind)) add("show", kind, setSelect({ ...select, kinds: [...select.kinds, kind] }), "nodes");
+    if (!within && !select.kinds.includes(kind)) add("show", kind, setSelect({ ...select, kinds: [...select.kinds, kind] }), "nodes", "select");
   }
   for (const { layer } of facts.layers) {
-    if (!edges.main.layers.includes(layer)) add("link", layer, setEdges({ ...edges, main: { ...edges.main, layers: [...edges.main.layers, layer] } }), "edges");
+    if (!edges.main.layers.includes(layer)) add("link", layer, setEdges({ ...edges, main: { ...edges.main, layers: [...edges.main.layers, layer] } }), "edges", "edges");
   }
   if (!select.with_ends && select.kinds.length) add("link", t("their neighbours"), setSelect({ ...select, with_ends: true }), "nodes");
   // The processes: the links of one more, or another one in place of the one drawn.
@@ -598,7 +609,7 @@ function candidates(parts) {
   const levels = [...new Set(["system", "site", ...facts.containers, ...facts.references])]
     .filter((l) => (facts.containers.includes(l) || facts.references.includes(l)) && !select.group_by.includes(l) && !select.kinds.includes(l));
   for (const level of levels) {
-    if (select.kinds.length) add("frame", level, setSelect({ ...select, group_by: [...select.group_by, level] }), "frames");
+    if (select.kinds.length) add("frame", level, setSelect({ ...select, group_by: [...select.group_by, level] }), "frames", "group-by");
   }
   // Only a part of what is drawn: one of its systems, one of its sites.
   const nodes = Object.values(state.insight?.nodes ?? {});
@@ -706,6 +717,7 @@ function proposals() {
     const chips = (whole ? items : items.slice(0, SHOWN)).map((p) => {
       const chip = h("button", { className: "proposal" }, p.label, p.effect ? h("small", { textContent: p.effect }) : null);
       offer(chip, () => p);
+      draggable(chip, () => p);
       return chip;
     });
     if (!whole) {
@@ -713,7 +725,7 @@ function proposals() {
     }
     return h("div", { className: "group" }, h("b", { textContent: t(title) }), chips);
   }).filter(Boolean);
-  root.replaceChildren(h("div", { className: "hint", textContent: t(groups.length ? "Point at a word to see what it changes, click to take it." : "Nothing more to propose: the code says the rest.") }), ...groups);
+  root.replaceChildren(h("div", { className: "hint", textContent: t(groups.length ? "Point at a word to see what it changes, click to take it or drag it to its place." : "Nothing more to propose: the code says the rest.") }), ...groups);
 }
 
 // ——— Looking at a proposal: its drawing, what it adds outlined; taking it, or leaving ———
@@ -732,13 +744,14 @@ function offer(element, of) {
   element.addEventListener("focus", enter);
   element.addEventListener("pointerleave", leave);
   element.addEventListener("blur", leave);
-  element.addEventListener("click", () => {
-    clearTimeout(lookTimer);
-    const proposal = of();
-    looking = null;
-    setStage(null);
-    apply(proposal.text);
-  });
+  element.addEventListener("click", () => take(of()));
+}
+
+function take(proposal) {
+  clearTimeout(lookTimer);
+  looking = null;
+  setStage(null);
+  apply(proposal.text);
 }
 
 function look(proposal) {
@@ -769,6 +782,117 @@ function setStage(text) {
   $("stage").classList.toggle("previewing", Boolean(text));
   $("previewing").hidden = !text;
   $("previewing").textContent = text ?? "";
+}
+
+// ——— Dragging a word: one of the sentence to another place, a proposal to its own ———
+
+// The lists of the sentence whose words are ordered: what they hold, and the view with others.
+const LISTS = {
+  select: {
+    items: (parts) => selectOf(parts).kinds,
+    with: (parts, kinds) => withClause("select", selectText({ ...selectOf(parts), kinds })),
+  },
+  edges: {
+    items: (parts) => edgesOf(parts).main.layers,
+    with: (parts, layers) => { const edges = edgesOf(parts); return withClause("edges", edgesText({ ...edges, main: { ...edges.main, layers } })); },
+  },
+  "group-by": {
+    items: (parts) => selectOf(parts).group_by,
+    with: (parts, group_by) => withClause("select", selectText({ ...selectOf(parts), group_by })),
+  },
+};
+
+// What dropping `word` (`{ label, list, text, effect }`, without `text` a word of the sentence)
+// at a point of the page gives: the view, and the elements saying where it goes. Null: nothing.
+function dropAt(word, x, y) {
+  const within = (element) => {
+    const r = element.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const root = $("sentence");
+  const line = word.list && [...root.children].find((l) => l.dataset.list === word.list);
+  if (line && within(line)) {
+    const parts = view();
+    const items = LISTS[word.list].items(parts);
+    const chips = [...line.querySelectorAll("[data-item]")];
+    // Before the first word whose middle is further, on its row or on one below.
+    const found = chips.findIndex((chip) => {
+      const r = chip.getBoundingClientRect();
+      return y < r.top || (y <= r.bottom && x < r.left + r.width / 2);
+    });
+    const at = found < 0 ? items.length : found;
+    const from = items.indexOf(word.label);
+    if (from >= 0 && (at === from || at === from + 1)) return null;
+    const placed = [...items.slice(0, at), word.label, ...items.slice(at)].filter((item, i) => item !== word.label || i === at);
+    const mark = at < chips.length ? [chips[at], "before"] : chips.length ? [chips.at(-1), "after"] : [line, "droppable"];
+    // What it changes was counted for a word added last.
+    return { proposal: { ...word, text: LISTS[word.list].with(parts, placed), effect: at === items.length ? word.effect : "" }, mark };
+  }
+  // A proposal anywhere else on the view: taken, as by a click.
+  const target = word.text ? [root, $("stage")].find(within) : null;
+  return target ? { proposal: word, mark: [target, "droppable"] } : null;
+}
+
+// Makes `element` draggable, for what `of()` gives. With the pointer rather than the drag and drop
+// of the browser, which the panels of the editors do not all have; by touch, a click does it.
+function draggable(element, of) {
+  element.addEventListener("pointerdown", (down) => {
+    const button = down.target.closest("button");
+    if (down.button !== 0 || down.pointerType === "touch" || (button && button !== element)) return;
+    const word = of();
+    const events = new AbortController();
+    let ghost = null;
+    let drop = null;
+    const mark = (next) => {
+      drop?.mark[0].classList.remove(drop.mark[1]);
+      next?.mark[0].classList.add(next.mark[1]);
+      // What it would give, drawn as when a proposal is pointed at.
+      if (next?.proposal.text !== drop?.proposal.text) {
+        clearTimeout(lookTimer);
+        if (next) lookTimer = setTimeout(() => look(next.proposal), 140);
+        else leave();
+      }
+      drop = next;
+    };
+    const stop = (taken) => {
+      events.abort();
+      if (!ghost) return;
+      const last = drop;
+      ghost.remove();
+      document.body.classList.remove("dragging");
+      if (taken && last) {
+        last.mark[0].classList.remove(last.mark[1]);
+        take(last.proposal);
+      } else {
+        mark(null);
+      }
+      // The click that ends the drag takes nothing.
+      const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+    };
+    const on = (type, listener) => window.addEventListener(type, listener, { signal: events.signal, capture: true });
+    on("pointermove", (e) => {
+      if (e.pointerId !== down.pointerId) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5) return;
+        leave();
+        hideMenu();
+        ghost = h("div", { id: "dragged", textContent: word.label });
+        document.body.append(ghost);
+        document.body.classList.add("dragging");
+        // Followed over the frame of a table too, and whatever becomes of the element.
+        document.body.setPointerCapture(e.pointerId);
+      } else {
+        mark(dropAt(word, e.clientX, e.clientY));
+      }
+      ghost.style.left = `${e.clientX + 10}px`;
+      ghost.style.top = `${e.clientY + 8}px`;
+    });
+    on("pointerup", (e) => { if (e.pointerId === down.pointerId) stop(true); });
+    on("pointercancel", () => stop(false));
+    on("keydown", (e) => { if (e.key === "Escape") stop(false); });
+  });
 }
 
 // ——— The menus of the diagram: a node or an edge clicked, what it can change ———

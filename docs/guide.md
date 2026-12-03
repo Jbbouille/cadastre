@@ -2041,6 +2041,8 @@ Three things on the page:
 
 **Pointing at a word shows what it does**: the diagram is drawn with it, what it adds outlined, until the word is left; a click takes it. The same for the × of a word of the sentence, which shows the view without it. Nothing has to be known beforehand, and nothing proposed can be wrong.
 
+**A word can be dragged to its place**: a proposal into the sentence, among the kinds, the layers or the levels of `group-by` (dropped on the diagram, it is taken as by a click), or a word of the sentence to another place in its list. The diagram is drawn with it before it is dropped; Escape leaves the view as it was.
+
 **The drawings of their own** are composed the same way: racks (`render racks`), a process as a sequence diagram (`render sequence`, drawn by Mermaid, loaded from a CDN) or through the network (`render traversal`), the path between two resources. A recipe starts each (*Racks*, a process *as a sequence* or *through the network*, *The path from … to …*), and a view of a process is turned from one into another by a word of *Drawing*. Their proposals are those that change them: the racks of one site only, another process.
 
 The code stays the source: each word taken rewrites one clause of it, the rest of the text left as it is, comments included. *Code* unfolds it, with its diagnostics, to write what the words do not say (a filter, `follow(…)`, a table and its columns); the sentence and the proposals follow. Recipes start a view in the words of the project (what a resource exchanges with, the flows of a system, the landscape, the network of a site, a process, the racks, a network path, what fails with a resource, and a few more); those about a resource ask which one.
