@@ -15,7 +15,8 @@
   // CSS pixels per unit of a drawing of Graphviz (points).
   const PX_PER_PT = 4 / 3;
   const STYLE = `
-.cz-box { position: relative; overflow: hidden; touch-action: none; cursor: grab; outline: none; }
+.cz-box { position: relative; overflow: hidden; touch-action: none; cursor: grab; outline: none;
+  -webkit-user-select: none; user-select: none; }
 .cz-box.cz-moving { cursor: grabbing; }
 .cz-box > svg { display: block; width: 100%; height: 100%; max-width: none; }
 .cz-bar { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; z-index: 1; opacity: .85; }
