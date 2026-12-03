@@ -14,6 +14,9 @@ The compiler, the VS Code extension, the IntelliJ plugin and the WebAssembly mod
 
 ## Unreleased
 
+- **The composer of views: words dragged to their place.** A proposal is dragged into the sentence, where it goes among the kinds, the layers or the levels of frames (or onto the diagram, as by a click), and the words of the sentence are dragged into another order; the diagram shows what it gives before it is dropped, Escape leaves it as it was.
+- **Moving a diagram no longer selects its text**, in the site, the playground, the composer and the VS Code preview.
+
 ## 0.7.0
 
 Nothing in a project needs to change: everything is added. This version is about publishing a project to its readers, people and agents: **audiences**, a site per kind of reader holding only what it is meant to read; **failures simulated from the site**, with the teams they concern; and an **API of the site** that can be navigated, with the network path between two resources, what a failure takes down, and a guide for agents. Two changes of behaviour in `cadastre site`: a failing check no longer empties the site, and the files it no longer writes are removed.
