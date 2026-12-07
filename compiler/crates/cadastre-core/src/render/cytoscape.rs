@@ -315,4 +315,16 @@ mod movable_tests {
             assert_eq!(copy.replace("\r\n", "\n"), include_str!("zoom.js").replace("\r\n", "\n"));
         }
     }
+
+    /// Dragging a diagram moves it: the text of its labels is not selected on the way.
+    #[test]
+    fn moving_a_diagram_selects_no_text() {
+        let box_style = include_str!("zoom.js")
+            .lines()
+            .skip_while(|line| !line.starts_with(".cz-box {"))
+            .take_while(|line| !line.starts_with(".cz-box."))
+            .collect::<String>();
+        assert!(box_style.contains(" user-select: none;"), "{box_style}");
+        assert!(box_style.contains("-webkit-user-select: none;"), "{box_style}");
+    }
 }
