@@ -72,6 +72,9 @@ pub struct RenderOptions {
     /// What the layout follows (`placement`): the connection (the caller before what it calls)
     /// or the data (`exchange`).
     pub placement: Orientation,
+    /// Frames as small as they can be (`frames: compact`): ranked frame by frame, each with the
+    /// ranks of its own edges, rather than over the whole graph.
+    pub compact_frames: bool,
     pub node_labels: Vec<String>,
     pub edge_labels: Vec<String>,
     /// Whether `edge_labels` is written in the view: written, the labels are drawn whatever the
@@ -136,6 +139,7 @@ impl RenderOptions {
             direction: Direction::LeftRight,
             arrows: Orientation::Connection,
             placement: Orientation::Connection,
+            compact_frames: false,
             node_labels: vec!["label".to_owned()],
             edge_labels: vec!["port".to_owned()],
             edge_labels_written: false,
@@ -208,6 +212,7 @@ impl RenderOptions {
                 ("node_labels_wrap", v) => options.node_wrap = v.parse().ok().filter(|&w| w > 0),
                 ("arrows", "data") => options.arrows = Orientation::Data,
                 ("arrows", _) => options.arrows = Orientation::Connection,
+                ("frames", v) => options.compact_frames = v == "compact",
                 ("placement", "data") => options.placement = Orientation::Data,
                 ("placement", _) => options.placement = Orientation::Connection,
                 // Replaced by `arrows` and `placement` (reported by `validate`): the arrows and

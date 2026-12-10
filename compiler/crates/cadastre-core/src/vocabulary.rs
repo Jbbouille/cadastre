@@ -87,6 +87,7 @@ pub const ROWS: &[&str] = &["nodes", "edges"];
 
 pub const DIRECTIONS: &[&str] = &["lr", "rl", "tb", "bt"];
 pub const ORIENTATIONS: &[&str] = &["connection", "data"];
+pub const FRAMES: &[&str] = &["spread", "compact"];
 pub const BOOLEANS: &[&str] = &["true", "false"];
 pub const ENGINES: &[&str] = &["graphviz", "elk"];
 pub const LINES: &[&str] = &["solid", "dashed", "dotted"];
@@ -154,6 +155,7 @@ pub static CHECK_ATTRIBUTES: &[OptionDef] = &[
 /// reference, after the options every view may need.
 pub const LAYOUT_HINTS: &[&str] = &[
     "layout",
+    "frames",
     "stack",
     "cross",
     "first",
@@ -179,6 +181,12 @@ pub static RENDER_OPTIONS: &[OptionDef] = &[
         Values::Closed(ORIENTATIONS),
         "connection",
         "what the arrows say: from who opens the connection, or where the data go (`exchange`), with a dot at the end that opens it (`initiator`); the layout does not move",
+    ),
+    option(
+        "frames",
+        Values::Closed(FRAMES),
+        "spread",
+        "frames laid out with the flows of the whole view, or each as small as it can be: the ranks of its own edges only, an edge leaving it and coming back drawn backwards if need be (Graphviz)",
     ),
     option(
         "placement",
