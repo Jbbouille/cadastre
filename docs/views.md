@@ -235,6 +235,7 @@ render svg {
 | Ordering frames | `stack` (along the direction, nested lists for a level), `cross` (across) |
 | A frame no key gives | `zone <name> "<title>" [members]`, then its name in `stack` and `cross` |
 | Placing along the data | `orientation: data` |
+| Only some data on the edges | `carries: [<data>, …]` in the view |
 | A node at the top of its frame | `first: [<node>]` |
 | Edges that detour through their labels | `edge_labels_layout: free`, possibly `routing: polyline` |
 | Long labels | `edge_labels_wrap: 40` or `edge_labels_wrap: values` |
