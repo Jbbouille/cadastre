@@ -199,7 +199,7 @@ The short record (what `resources.json` and `kinds/<kind>.json` list, with `pare
 
 - `nodes`: `id`, `kind`, `label`, `frame` (the id of its innermost frame);
 - `frames`: `id`, `title`, `resource` (the qualified name the frame stands for, or null for a zone or a value), `in` (the frame it is in);
-- `edges`: `source`, `target`, `relation` (null for a flow), `ports`, `layers`, `carries`, `through`, `through_steps` (the way as steps, each with its variants), `step`, `links` (the `id` of each link the edge draws), `exchange` (`push`, `pull`, `both`, or null), `reversed` (drawn from its target to its source: a `pull` with `orientation: data`);
+- `edges`: `source`, `target`, `relation` (null for a flow), `ports`, `layers`, `carries`, `through`, `through_steps` (the way as steps, each with its variants), `step`, `links` (the `id` of each link the edge draws), `exchange` (`push`, `pull`, `both`, or null), `reversed` (drawn from its target to its source: a `pull` with `arrows: data`);
 - `diagnostics`: the warnings of the evaluation;
 - `without_keys`, in the site of an audience only, when the view shows keys the audience does not read: those keys, taken out of its `columns`, `node_labels` or `edge_labels`.
 

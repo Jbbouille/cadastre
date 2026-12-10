@@ -110,8 +110,8 @@ pub fn cytoscape(scene: &Scene, layout: Option<&str>) -> String {
                 "tooltip": scene.edge_tooltip(edge),
                 "color": color,
                 "line": line(style.line),
-                "head": if matches!(arrow, Arrow::None) { "none" } else if style.hollow_arrow { "hollow" } else { "filled" },
-                "tail": if matches!(arrow, Arrow::Both) { if style.hollow_arrow { "hollow" } else { "filled" } } else { "none" },
+                "head": if matches!(arrow, Arrow::None | Arrow::Back) { "none" } else if style.hollow_arrow { "hollow" } else { "filled" },
+                "tail": if matches!(arrow, Arrow::Both | Arrow::Back) { if style.hollow_arrow { "hollow" } else { "filled" } } else { "none" },
             });
             // The ends that open the connection (`initiator`), marked with a dot.
             let (tail_dot, head_dot) = scene.initiator_marks(edge);

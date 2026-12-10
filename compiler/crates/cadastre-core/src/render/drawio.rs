@@ -258,7 +258,11 @@ fn write(scene: &Scene, placement: &Placement) -> String {
                 css.push(format!("endArrow={head}"));
                 css.push(format!("startArrow={}", head.replace("endFill", "startFill")));
             }
-            Arrow::Forward | Arrow::Back => css.push(format!("endArrow={head}")),
+            Arrow::Forward => css.push(format!("endArrow={head}")),
+            Arrow::Back => {
+                css.push("endArrow=none".to_owned());
+                css.push(format!("startArrow={}", head.replace("endFill", "startFill")));
+            }
         }
         let color = style.color.clone().unwrap_or_else(|| "#333333".to_owned());
         css.push(format!("strokeColor={color}"));

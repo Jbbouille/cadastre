@@ -1291,8 +1291,9 @@ impl<'a> Scene<'a> {
     }
 
     /// An edge as drawn: its ends in the order of the layout, and its arrow heads. With
-    /// `orientation: data`, a `pull` edge is drawn from its target to its source, so that the
-    /// layout follows the data as the arrow does.
+    /// `arrows: data` and `placement: data`, a `pull` edge is drawn from its target to its
+    /// source, so that the layout follows the data as the arrow does; with `placement:
+    /// connection`, from its source, the arrow turned towards it.
     ///
     /// An undirected edge (a cable, a connector) has no direction to follow: its ends are drawn
     /// from a node listed in `first`, or towards a node listed in `last`; otherwise in the order
@@ -1300,7 +1301,11 @@ impl<'a> Scene<'a> {
     /// whichever end declares it.
     fn drawn(&self, edge: &GraphEdge) -> (ResourceId, ResourceId, Arrow) {
         match self.arrow(edge) {
-            Arrow::Back => (edge.target, edge.source, Arrow::Forward),
+            // Laid out along the data: the data source first. Along the connection
+            // (`placement: connection`), the caller first, the arrow turned towards it.
+            Arrow::Back if self.graph.options.placement == Orientation::Data => {
+                (edge.target, edge.source, Arrow::Forward)
+            }
             Arrow::None if edge.symmetric && self.undirected_order(edge.target, edge.source) => {
                 (edge.target, edge.source, Arrow::None)
             }
@@ -1350,7 +1355,7 @@ impl<'a> Scene<'a> {
         if edge.symmetric {
             return Arrow::None;
         }
-        match self.graph.options.orientation {
+        match self.graph.options.arrows {
             Orientation::Connection if edge.both_ways => Arrow::Both,
             Orientation::Connection => Arrow::Forward,
             Orientation::Data => match edge.exchange {
@@ -1363,11 +1368,11 @@ impl<'a> Scene<'a> {
     }
 
     /// The ends of an edge that open the connection, marked with a dot (`initiator`): with
-    /// `orientation: data`, the source of the link as written, and its target too when the edge
+    /// `arrows: data`, the source of the link as written, and its target too when the edge
     /// merges links going both ways (`merge: pair`); none otherwise.
     fn initiators(&self, edge: &GraphEdge) -> (bool, bool) {
         let options = &self.graph.options;
-        if edge.symmetric || options.orientation != Orientation::Data || !options.initiator {
+        if edge.symmetric || options.arrows != Orientation::Data || !options.initiator {
             return (false, false);
         }
         (true, edge.both_ways)
@@ -2648,7 +2653,11 @@ pub fn mermaid(scene: &Scene) -> String {
     for edge in &scene.graph.edges {
         let style = scene.edge_style(edge);
         let dashed = style.line != Line::Solid;
-        let (from, to, arrow) = scene.drawn(edge);
+        let (from, to, arrow) = match scene.drawn(edge) {
+            // Mermaid has no arrow towards the first end: the ends swapped.
+            (from, to, Arrow::Back) => (to, from, Arrow::Forward),
+            drawn => drawn,
+        };
         let connector = match arrow {
             Arrow::Forward | Arrow::Back => {
                 if dashed {

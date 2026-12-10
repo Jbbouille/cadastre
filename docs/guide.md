@@ -388,7 +388,7 @@ saas pim      { -> filehub : sftp/22 [flow] { exchange: push } }
 app processor { -> filehub : sftp/22 [flow] { exchange: pull } }
 ```
 
-No default value: an absent key means "direction not specified". Rendering in `data` orientation (§ 6) takes it into account.
+No default value: an absent key means "direction not specified". Arrows along the data (`arrows: data`, § 6) take it into account.
 
 ### Business objects
 
@@ -1579,7 +1579,7 @@ The first argument is any edge selector (layers, relation, connector, `parent`, 
 | `merge` | `endpoints`: one edge per (source, target); `pair`: one per pair of nodes, whatever the direction; `port`: one per (source, target, `port_spec`); `none`: multigraph | `endpoints` |
 
 Common rules:
-- Edges remain **directed** (`a → b` and `b → a` do not merge), except for symmetric relations (`peer`, connectors), merged regardless of direction and drawn without arrows, and with `merge: pair`: a pair of nodes talking both ways (a backup server and its proxy) is drawn as one edge, a head at each end, the labels of each direction apart (`→ tcp/9392` the way of the drawing, `← tcp/10006` back; in the text output on one line), laid out the way most of its links go (the first written on a tie); the style rules apply to each direction too, with its own source and target, and the edge takes the most marked line of the two (dashed one way, solid the other: dashed; dotted over dashed), its tooltip telling each direction apart; with `orientation: data`, the `exchange` of the links going the other way is seen from the ends of the edge (a `push` back is a `pull`).
+- Edges remain **directed** (`a → b` and `b → a` do not merge), except for symmetric relations (`peer`, connectors), merged regardless of direction and drawn without arrows, and with `merge: pair`: a pair of nodes talking both ways (a backup server and its proxy) is drawn as one edge, a head at each end, the labels of each direction apart (`→ tcp/9392` the way of the drawing, `← tcp/10006` back; in the text output on one line), laid out the way most of its links go (the first written on a tie); the style rules apply to each direction too, with its own source and target, and the edge takes the most marked line of the two (dashed one way, solid the other: dashed; dotted over dashed), its tooltip telling each direction apart; with `arrows: data`, the `exchange` of the links going the other way is seen from the ends of the edge (a `push` back is a `pull`).
 - Label after merging: for flows, the sorted union of `port_spec`s; for references and connectors, the relation name followed by `×n` when n > 1, unless `edge_labels` gives other labels (§ 6, `render`).
 - A merged edge carries the union of the original layers, `carries` and `through` (unordered). `description`s and the order of `through` remain available through provenance.
 - Each lifted edge keeps its **provenance** (identifiers of the original edges), used for SVG tooltips, text output and debugging.
@@ -1599,7 +1599,7 @@ follow(<data>, from: <resource>)
 view price-chain {
   select app, job, saas, server without isolated
   edges  follow(item-prices, from: pricing.price-push)
-  render svg { orientation: data, edge_labels: [step, port] }
+  render svg { arrows: data, placement: data, edge_labels: [step, port] }
 }
 ```
 
@@ -1655,8 +1655,9 @@ Each format produces its own file: `out/<view>.svg`, `out/<view>.dot`, `out/<vie
 | Option | Values | Default |
 |---|---|---|
 | `direction` | `lr` (left → right), `rl` (right → left), `tb` (top → bottom), `bt` (bottom → top): the direction of the edges; frame titles stay at the top | `lr` |
-| `orientation` | `connection`: arrow in the initiator's direction; `data`: according to `exchange` (`push` along the link, `pull` reversed, `both` with two heads, unspecified without a head). The layout follows the arrows: with `data`, a reader `pull`ing from a source is placed after it | `connection` |
-| `initiator` | `true`, `false`: with `orientation: data`, a dot at the end that opens the connection, the source of the link as written (both ends for an edge of `merge: pair` merging links going both ways), so that one arrow says where the data go and who connects: a reader pulling files is drawn `files ──▶● reader`, a sender pushing them `sender ●──▶ files`; with `legend: true`, a line of the legend explains the dot. In the SVG (Graphviz or `layout: elk`), the DOT and the view to move by hand; not in Mermaid, which has no mark for the tail of an arrow | `true` |
+| `arrows` | what the arrows say. `connection`: from the end that opens the connection; `data`: where the data go, after `exchange` (`push` along the link, `pull` reversed, `both` with two heads, unspecified without a head), with the dot of `initiator` at the end that opens the connection. The layout does not move: it is `placement` that says what it follows. Replaces `orientation`, still read with a warning: `orientation: data` is `arrows: data, placement: data` | `connection` |
+| `placement` | what the layout follows, whatever the arrows. `connection`: the caller before what it calls; with `arrows: data`, a reader `pull`ing files is drawn `reader ●◀── files`, where it was. `data`: along the data, a reader after what it reads (`files ──▶● reader`), a source before its readers. In Mermaid, which has no arrow towards the first end, `arrows: data` places along the data | `connection` |
+| `initiator` | `true`, `false`: with `arrows: data`, a dot at the end that opens the connection, the source of the link as written (both ends for an edge of `merge: pair` merging links going both ways), so that one arrow says where the data go and who connects: a reader pulling files is drawn `files ──▶● reader`, a sender pushing them `sender ●──▶ files`; with `legend: true`, a line of the legend explains the dot. In the SVG (Graphviz or `layout: elk`), the DOT and the view to move by hand; not in Mermaid, which has no mark for the tail of an arrow | `true` |
 | `node_labels` | list of attributes shown in the node, under the label, and in group frames, under the frame name: `[label, description]` | `[label]` |
 | `edge_labels` | **Unless written, a diagram of more than 20 edges draws no label on its edges**: they stay in the tooltips, the text and the tables, and the diagram reads by its shapes and colors; write the option to draw them whatever the number of edges. List among `port`, `carries`, `through`, `description`, `step` (step number of a `follow`, written `2.` before the rest of the label), any key written on the links or the connectors of the edge (`circuit_id` on a `wan_link`) or on the two ends of the references it draws, the end carrying the reference first (the interfaces of a `peer` cable, even after `lift`), `relation` (the relation name of a reference or connector edge, `peer ×2`), `interface` (the interfaces of the cables between two devices, `render traversal`), or `none`. `label` gives the label of those ends, the name of the carrying end when it has none: `edge_labels: [label, circuit_id]` writes `Ten2/0/1, 22061212` on a fiber. A relation edge (`peer`, a connector) shows its relation name when no other label applies, unless the list holds keys of its own (`label`, `circuit_id`): a cable without them stays bare | `[port]` |
 | `legend` | `true`, `false`: legend of the style rules carrying a `legend` property | `false` |
@@ -1749,7 +1750,7 @@ view storage {
 - `scope: external`: dashed border.
 - Group frames show the name and the key attribute: `dmz (10.0.1.0/24)`, `aws-paris (cloud)`, then the `node_labels` attributes.
 - Nodes show `label` (or the name); the SVG tooltip shows the `description`, attributes, `question`s and provenance.
-- **The tooltip of an edge of links** starts with its ends in the direction of the connection and its ports (`Billing → CRM : https/443`), then says where its data go, in words, whatever the `orientation` of the view: `data: CRM → Billing (pull, fetched)`, `data: Billing → CRM (push, sent)`, `data: … ↔ … (both ways)`, or `data: direction not stated (no exchange)`. An arrow in the direction of the connection does not tell a `pull` from a `push`: the tooltip does. Each link of a merged edge is listed with its own `exchange` (`from: billing -> crm : https/443 (pull)`).
+- **The tooltip of an edge of links** starts with its ends in the direction of the connection and its ports (`Billing → CRM : https/443`), then says where its data go, in words, whatever the `arrows` of the view: `data: CRM → Billing (pull, fetched)`, `data: Billing → CRM (push, sent)`, `data: … ↔ … (both ways)`, or `data: direction not stated (no exchange)`. An arrow in the direction of the connection does not tell a `pull` from a `push`: the tooltip does. Each link of a merged edge is listed with its own `exchange` (`from: billing -> crm : https/443 (pull)`).
 - **Satellites** (SVG, `satellites: true`): a node that several frames exchange with is drawn once in each of them, in gray and with `×N` (`satellites`, above): a dense view with frames reads frame by frame, without the edges pulled across it to a few shared nodes.
 - **Several layouts tried** (SVG): Graphviz orders the frames from the order they are written in, and computes the ranks over the whole view or frame by frame; each choice wins on some views. A view is laid out fourteen ways (the frames of the root as written, reversed, by connectivity and that reversed; each of the last three applied inside the frames too; each with both rankings) and the drawing that reads best is kept: no frames overlapping, then the fewest crossings, each worth three average edges, plus the length of the edges. With `stack`, `first` or `last`, which fix the ranks, only the seven orders are tried, the ranks frame by frame; with `cross`, which fixes the order, the view is laid out as written. A layout takes milliseconds. The CLI, the site and the playground do it; an editor drawing without Graphviz installed keeps the first.
 - **Twins** (SVG): the nodes of a frame with exactly the same exchanges are drawn as one box listing their names, with one edge per exchange (`twins`, above): a fan of thirty identical edges becomes one edge to a list, and the view reads at first sight.
@@ -1766,7 +1767,7 @@ view storage {
 ```
 
 - Nodes are placed in ranks along the edges (left to right or top to bottom, after `direction`); group frames are nested bands, drawn with `┄` and `┆` and their title in the top border.
-- Edges are routed orthogonally around the boxes; two edges never run along each other, they only cross (`┼`). Arrowheads follow `orientation`: `▶` (`▷` for a hollow arrowhead), no head for undirected edges.
+- Edges are routed orthogonally around the boxes; two edges never run along each other, they only cross (`┼`). Arrowheads follow `arrows`: `▶` (`▷` for a hollow arrowhead), no head for undirected edges.
 - A label is written on a straight stretch of its edge, otherwise beside it, otherwise as a numbered note under the drawing: `(1) web01 → stripe: https/443`.
 - Nodes without edges are spread over a grid.
 - Lines follow the style: `─` solid, `╌` dashed, `┈` dotted; `rounded`, `ellipse` and `cylinder` shapes get rounded corners.
@@ -2346,7 +2347,7 @@ view macro {
 view landscape {
   select system, saas
   edges  lift([flow], via: ancestor(system))
-  render svg { orientation: data }
+  render svg { arrows: data, placement: data }
 }
 
 view to-verify {
@@ -2381,7 +2382,7 @@ view gdpr {
 view customer-trail {
   select app, database without isolated
   edges  follow(customer, from: crmdb)
-  render svg { orientation: data, edge_labels: [step, port] }
+  render svg { arrows: data, placement: data, edge_labels: [step, port] }
 }
 
 view fw01-matrix {
@@ -2413,7 +2414,7 @@ Expected results:
 - **flows**: `billing → crm` (https/443), `billing → stripe` (https/443), `billing → analytics` (tcp/5432), `billing → legacy-erp` (tcp/1521), `crm → crmdb` (tcp/5432).
 - **network**: frames `aws-paris` > `dmz` (web01, web02), `db` (db01) and `paris-dc1` > `erp` (erp01); `stripe` outside any frame. Edges: `web02 → web01` (https/443, `customer`); `web01 → stripe` and `web02 → stripe` (https/443, `invoice`); `web01 → db01` (tcp/5432, `customer`, `invoice`); `web01 → erp01` and `web02 → erp01` (tcp/1521, `invoice`). `web01 → web01` is dropped (loop). `billing → analytics` is dropped **with a warning**: `analytics` is deployed on a subnet, not on a server, and is not selected.
 - **macro**: `dmz → db` (tcp/5432, `customer`, `invoice`, provenance: `crm → crmdb` and `billing → analytics`, `analytics` sitting on the `db` subnet itself), `dmz → erp` (tcp/1521). `dmz → dmz` is dropped (loop). `billing → stripe` is dropped **with a warning**: `stripe` has neither `on` nor a subnet.
-- **landscape** (data orientation): `invoicing → stripe` (https/443, `push`), `invoicing → accounting` (tcp/1521, `push`). Flows internal to `invoicing` are loops.
+- **landscape** (arrows and layout along the data): `invoicing → stripe` (https/443, `push`), `invoicing → accounting` (tcp/1521, `push`). Flows internal to `invoicing` are loops.
 - **to-verify** (text): `analytics`, with its question "Is this database still used?". No flow is assumed, doubtful or questioned, so `with ends` adds nothing here (see `examples/retail` for a registry with uncertain flows).
 - **ownership**: frames `invoicing-team` (billing, crm, crmdb, analytics, stripe) and `accounting-team` (legacy-erp); under billing, crm, crmdb and analytics, the operator `infra` inherited from the system (stripe has no operator).
 - **to-complete** (text): empty, the example registry is complete (every component has an owner, inherited from its site or system).
@@ -2422,7 +2423,7 @@ Expected results:
 - **physical**: frame `paris-dc1` > `r12` (fw01, sw01, erp01); web01, web02, db01 in the `aws-paris` frame (no rack, finest reachable level). Undirected edges `sw01 — erp01` and `sw01 — fw01`.
 - **gdpr**: only flows carrying `personal` data: `billing → crm` (https/443, `customer`) and `crm → crmdb` (tcp/5432, `customer`, `invoice`), in red (overriding the project style). Flows carrying only `invoice` (`confidential`) are excluded, and so are the nodes left without an edge (`without isolated`): only `billing`, `crm` and `crmdb` remain.
 - **fw01-failure**: `billing`, whose flow to `legacy-erp` goes through `fw01`; `legacy-erp` itself does not depend on the firewall.
-- **customer-trail** (data orientation): the customer records followed from `crmdb`. Step 1, `crm — crmdb` (tcp/5432, `exchange: both`, the data leaving `crmdb` towards `crm`); step 2, `billing → crm` (https/443, `pull`: billing fetches the customers from the CRM). `billing → stripe`, `billing → analytics` and `billing → legacy-erp` only carry `invoice`: they are not followed, and `stripe`, `analytics` and `legacy-erp` are left without an edge.
+- **customer-trail** (arrows and layout along the data): the customer records followed from `crmdb`. Step 1, `crm — crmdb` (tcp/5432, `exchange: both`, the data leaving `crmdb` towards `crm`); step 2, `billing → crm` (https/443, `pull`: billing fetches the customers from the CRM). `billing → stripe`, `billing → analytics` and `billing → legacy-erp` only carry `invoice`: they are not followed, and `stripe`, `analytics` and `legacy-erp` are left without an edge.
 - **fw01-matrix** (text): `web01 → erp01` and `web02 → erp01` (tcp/1521), with the path `paris-aws-1, fw01` and the provenance `billing → legacy-erp`.
 - **deployment**: flows between apps and databases (`billing → crm`, `billing → analytics`, `billing → legacy-erp`, `crm → crmdb`) and `on` edges (`billing → web01`, `billing → web02`, `crm → web01`, `crmdb → db01`, `legacy-erp → erp01`). `billing → stripe` does not appear, `stripe` not being selected.
 - **egress**: `billing → nat-gw → stripe` (https/443, `invoice`): the flow writes no `through`, the NAT gateway is deduced from the `egress` of the VPC `prod` and drawn by `through: show`; the apps without a flow to a SaaS are left out (`without isolated`).

@@ -15,6 +15,7 @@ The compiler, the VS Code extension, the IntelliJ plugin and the WebAssembly mod
 ## Unreleased
 
 - **The data an edge shows, chosen by the view**: `carries: [stock]` in a view keeps only those data (and what they contain) in the `carries` of its edges, in their labels, tooltips, text and tables; an edge carrying ten data reads `stock`.
+- **`arrows` and `placement` replace `orientation`**, which said two things at once. `arrows: data` draws the arrows along the data with the dot of the caller (`initiator`), without moving the diagram: a `pull` reads `reader ●◀── files` where it was. `placement: data` places along the data, a reader after what it reads. `orientation` is still read, with a warning giving its replacement: `orientation: data` is `arrows: data, placement: data`, and draws as before. The examples, the recipes of the composer and the neighbourhoods of the site are written with them.
 - **The composer of views: words dragged to their place.** A proposal is dragged into the sentence, where it goes among the kinds, the layers or the levels of frames (or onto the diagram, as by a click), and the words of the sentence are dragged into another order; the diagram shows what it gives before it is dropped, Escape leaves it as it was.
 - **Moving a diagram no longer selects its text**, in the site, the playground, the composer and the VS Code preview: a drag starting on a label of a node or an edge selected the labels on its way rather than only moving the drawing.
 

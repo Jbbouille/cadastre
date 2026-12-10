@@ -526,8 +526,8 @@ pub fn view(compilation: &Compilation, files: &[SourceFile], view: &View) -> Res
                 "step": e.step,
                 "links": e.links.iter().filter_map(|&l| link_ids.get(l).cloned().flatten()).collect::<Vec<_>>(),
                 "exchange": e.exchange.map(|x| x.name()),
-                // Drawn from its target to its source: a `pull` with `orientation: data`.
-                "reversed": graph.options.orientation == crate::view::Orientation::Data
+                // Its arrow from its target to its source: a `pull` with `arrows: data`.
+                "reversed": graph.options.arrows == crate::view::Orientation::Data
                     && e.exchange == Some(crate::view::Exchange::Pull)
                     && !e.symmetric,
             })

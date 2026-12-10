@@ -64,7 +64,7 @@ pub fn dots(compilation: &Compilation) -> Vec<(String, String)> {
 
 /// The DOT of the neighbourhood of each resource exchanging with others, by qualified name:
 /// itself, in bold, the resources at the other ends of its links, and those links, drawn in the
-/// direction of the data (`orientation: data`), each node leading to its page and each edge of a
+/// direction of the data (`arrows: data, placement: data`), each node leading to its page and each edge of a
 /// link to the page of its link. One view of every link is evaluated, then cut around each.
 pub fn neighbourhoods(compilation: &Compilation) -> HashMap<String, String> {
     use crate::plan::{EdgeSelector, Name, Render, Select, Selector, View};
@@ -112,7 +112,7 @@ pub fn neighbourhoods(compilation: &Compilation) -> HashMap<String, String> {
         style: Vec::new(),
         render: Some(Render {
             formats: vec![name("svg")],
-            options: vec![option("orientation", "data"), option("direction", "lr")],
+            options: vec![option("arrows", "data"), option("placement", "data"), option("direction", "lr")],
             span,
         }),
         zones: Vec::new(),
