@@ -1291,21 +1291,29 @@ impl<'a> Scene<'a> {
     }
 
     /// An edge as drawn: its ends in the order of the layout, and its arrow heads. With
-    /// `arrows: data` and `placement: data`, a `pull` edge is drawn from its target to its
-    /// source, so that the layout follows the data as the arrow does; with `placement:
-    /// connection`, from its source, the arrow turned towards it.
+    /// `placement: data`, a `pull` edge is drawn from its target to its source, so that the
+    /// layout follows the data, whatever the arrows say: with `arrows: data` the arrow follows
+    /// too, with `arrows: connection` it is turned towards the first end, what is called. With
+    /// `placement: connection`, from its source, the arrow of `arrows: data` turned towards it.
     ///
     /// An undirected edge (a cable, a connector) has no direction to follow: its ends are drawn
     /// from a node listed in `first`, or towards a node listed in `last`; otherwise in the order
     /// of the `stack` levels when both are stacked, otherwise in the order of the registry,
     /// whichever end declares it.
     fn drawn(&self, edge: &GraphEdge) -> (ResourceId, ResourceId, Arrow) {
-        match self.arrow(edge) {
-            // Laid out along the data: the data source first. Along the connection
-            // (`placement: connection`), the caller first, the arrow turned towards it.
-            Arrow::Back if self.graph.options.placement == Orientation::Data => {
-                (edge.target, edge.source, Arrow::Forward)
-            }
+        let arrow = self.arrow(edge);
+        // Laid out along the data: what is read first, then its reader, the arrow turned with
+        // the ends. Along the connection (`placement: connection`), the caller first.
+        if self.graph.options.placement == Orientation::Data && !edge.symmetric && edge.exchange == Some(Exchange::Pull)
+        {
+            let turned = match arrow {
+                Arrow::Forward => Arrow::Back,
+                Arrow::Back => Arrow::Forward,
+                other => other,
+            };
+            return (edge.target, edge.source, turned);
+        }
+        match arrow {
             Arrow::None if edge.symmetric && self.undirected_order(edge.target, edge.source) => {
                 (edge.target, edge.source, Arrow::None)
             }

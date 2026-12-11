@@ -256,6 +256,31 @@ fn placed_along_the_data() {
 }
 
 #[test]
+fn placed_along_the_data_whatever_the_arrows() {
+    // `placement: data` alone: the extractor before the ESB that reads it, the arrow still that
+    // of the connection, from the ESB, turned towards the extractor; what the ESB pushes to
+    // stays after it. The two apps the ESB calls are no twins: one is before it, one after.
+    let registry = "app esb {\n  -> extractor : sftp [flow] { exchange: pull }\n  -> portal : https [flow] { exchange: push }\n}\n\
+                    app extractor\napp portal";
+    let view =
+        "view data {\n  select app\n  edges [flow]\n  render dot, ascii { placement: data, edge_labels: [none] }\n}";
+    let c = compile(&[
+        SourceFile { path: "a.ca".into(), text: registry.into() },
+        SourceFile { path: "v.cav".into(), text: view.into() },
+    ]);
+    assert!(errors(&c).is_empty(), "{:?}", errors(&c));
+    let dot = output(&c, "dot");
+    let (esb, extractor, portal) = (id(&dot, "app esb"), id(&dot, "app extractor"), id(&dot, "app portal"));
+    assert!(dot.contains(&format!("  {extractor} -> {esb} [dir=back")), "{dot}");
+    assert!(dot.contains(&format!("  {esb} -> {portal} [dir=forward")), "{dot}");
+    // No dot of the initiator: the arrows say who opens the connection.
+    assert!(!dot.contains("arrowtail=dot") && !dot.contains("dotnormal"), "{dot}");
+    let ascii = output(&c, "ascii");
+    let column = |name: &str| ascii.lines().find_map(|l| l.find(name)).unwrap();
+    assert!(column("extractor") < column("esb") && column("esb") < column("portal"), "{ascii}");
+}
+
+#[test]
 fn routing_and_labels_placed_after_the_layout() {
     let c = compilation("dot, mermaid { routing: orthogonal, edge_labels_layout: free }", "");
     assert!(errors(&c).is_empty(), "{:?}", errors(&c));
