@@ -411,10 +411,37 @@ impl Validator<'_> {
         }
     }
 
+    /// `carries: [stock, orders]`: names of data.
+    fn shown_carries(&mut self, attribute: &crate::registry::Attribute) {
+        let items = attribute.value.items();
+        if items.is_empty() {
+            self.diagnostics.push(
+                Diagnostic::error("carries lists the data the edges show", attribute.value.span)
+                    .with_help("carries: [stock, orders]"),
+            );
+        }
+        for item in items {
+            if !matches!(item.kind, crate::registry::ValueKind::Identifier | crate::registry::ValueKind::QualifiedName)
+            {
+                self.diagnostics.push(
+                    Diagnostic::error(format!("carries lists names of data, not {}", item.raw), item.span)
+                        .with_help("carries: [stock, orders]"),
+                );
+                continue;
+            }
+            let name = Name { text: item.raw.clone(), span: item.span };
+            self.resource(&name, &["data"], "data");
+        }
+    }
+
     fn view(&mut self, view: &View) {
         for attribute in &view.attributes {
             if attribute.key == "failing" {
                 self.failing(attribute);
+                continue;
+            }
+            if attribute.key == "carries" {
+                self.shown_carries(attribute);
                 continue;
             }
             match vocabulary::find(vocabulary::VIEW_ATTRIBUTES, &attribute.key) {
@@ -1227,6 +1254,27 @@ fn failing_of(view: &View, registry: &Registry) -> BTreeSet<ResourceId> {
         .collect()
 }
 
+/// The data the edges of a view show, `carries: [stock, orders]`, those that resolve; `None`
+/// without the attribute: every data they carry.
+fn carries_of(view: &View, registry: &Registry) -> Option<BTreeSet<ResourceId>> {
+    let attribute = view.attributes.iter().find(|a| a.key == "carries")?;
+    let resolver = Resolver::new(registry);
+    Some(
+        attribute
+            .value
+            .items()
+            .into_iter()
+            .filter_map(|item| {
+                let name = Name { text: item.raw.clone(), span: item.span };
+                match resolver.resolve(&reference(&name), None, &["data"]) {
+                    Resolution::Resolved(id) => Some(id),
+                    _ => None,
+                }
+            })
+            .collect(),
+    )
+}
+
 fn resource_of(ctx: &Ctx, name: &Name) -> Option<ResourceId> {
     match Resolver::new(ctx.registry).resolve(&reference(name), None, &[]) {
         Resolution::Resolved(id) => Some(id),
@@ -1744,6 +1792,19 @@ pub fn evaluate(view: &View, registry: &Registry, model: &Model, diagnostics: &m
             edges.retain(|edge| ctx.matches(&Subject::Edge(edge), filter));
         }
         graph.edges.extend(edges);
+    }
+
+    // `carries: [stock]`: the data the edges show, the others left out of their `carries`.
+    if let Some(shown) = carries_of(view, registry) {
+        let keep = |carries: &mut BTreeSet<ResourceId>| {
+            carries.retain(|&c| shown.contains(&c) || registry.ancestors(c).any(|a| shown.contains(&a)))
+        };
+        for edge in &mut graph.edges {
+            keep(&mut edge.carries);
+            for part in edge.directions.iter_mut().flat_map(|d| d.iter_mut()) {
+                keep(&mut part.carries);
+            }
+        }
     }
 
     // Final nodes: the selection, the added ends, without isolated nodes if asked.

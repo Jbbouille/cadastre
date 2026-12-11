@@ -126,6 +126,12 @@ pub static VIEW_ATTRIBUTES: &[OptionDef] = &[
         "",
         "a scenario: the resources failing together (a system, as what it contains); `down` the resources unavailable then",
     ),
+    option(
+        "carries",
+        Values::Resources,
+        "",
+        "the data the edges show in their `carries` (labels, tooltips, tables), a data with what it contains; the others left out",
+    ),
 ];
 
 pub static CHECK_ATTRIBUTES: &[OptionDef] = &[
