@@ -14,6 +14,10 @@ The compiler, the VS Code extension, the IntelliJ plugin and the WebAssembly mod
 
 ## Unreleased
 
+## 0.8.0
+
+One key to replace in a project, when it suits it: `orientation` of a view gives way to `arrows` and `placement`; it is still read and draws as before, with a warning giving its replacement. This version is about diagrams that read better: the **arrows along the data** without moving the diagram, **frames as small as they can be** (`frames: compact`), and **the only data a view is about** on its edges (`carries_only`). The composer of views takes its words dragged to their place. Two fixes when a diagram is moved: its text is no longer selected, and the pointer on Windows is that of the system.
+
 - **Frames as small as they can be**: `frames: compact` in `render` ranks each frame of a `group-by` (a system, a site) on its own edges, rather than with the flows of the whole view: a system whose flows leave it and come back no longer spans the width of the diagram, an edge drawn backwards if need be. `frames: spread`, the default, as before.
 - **A kind of the project made from `data` is followed as a data is**: `follow(shelf-prices)` and its `side` take a kind `like: data` (`kind dataset { like: data, parents: data }`, a data in parts), refused until now (`shelf-prices is a dataset, data expected`) though a link could carry it.
 - **The data an edge shows, chosen by the view**: `carries_only: [stock]` in `render` keeps only those data (and what they contain) among those its edges carry, in their labels, tooltips, the text, the tables and the messages of a sequence; an edge carrying ten data reads `stock`. An option of `render`, beside `edge_labels: [carries]`: it chooses what is shown, not the edges.
