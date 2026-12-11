@@ -117,6 +117,7 @@ pub(super) fn message(scene: &Scene, step: &ResolvedStep) -> String {
         .model
         .reference(Holder::Link(index), "carries")
         .iter()
+        .filter(|&&d| scene.graph.shows(scene.registry, d))
         .map(|&d| scene.registry.resource(d).name.as_str())
         .collect();
     let carries = (!carries.is_empty()).then(|| carries.join(", "));

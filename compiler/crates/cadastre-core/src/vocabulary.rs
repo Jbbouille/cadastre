@@ -13,6 +13,8 @@ pub enum Values {
     Keys,
     /// A list of names of resources.
     Resources,
+    /// A list of names of data.
+    Data,
     /// A list of names of resources or of lists of names: levels of one or more resources.
     Levels,
     /// A name of a resource of these kinds or groups.
@@ -127,12 +129,6 @@ pub static VIEW_ATTRIBUTES: &[OptionDef] = &[
         "",
         "a scenario: the resources failing together (a system, as what it contains); `down` the resources unavailable then",
     ),
-    option(
-        "carries",
-        Values::Resources,
-        "",
-        "the data the edges show in their `carries` (labels, tooltips, tables), a data with what it contains; the others left out",
-    ),
 ];
 
 pub static CHECK_ATTRIBUTES: &[OptionDef] = &[
@@ -206,6 +202,12 @@ pub static RENDER_OPTIONS: &[OptionDef] = &[
         Values::EdgeLabels,
         "[port]",
         "labels of the edges; unless written, a diagram of more than 20 edges leaves them to the tooltips",
+    ),
+    option(
+        "carries_only",
+        Values::Data,
+        "",
+        "the only data the edges show among those they carry, a data with what it contains: in their labels, tooltips, the text, the tables and the messages of a sequence; every data unless written",
     ),
     option("legend", Values::Closed(BOOLEANS), "false", "legend of the style rules carrying a `legend`"),
     option(
@@ -505,6 +507,7 @@ pub fn values_text(values: Values) -> String {
         Values::EdgeLabels => "[<label>, …]".to_owned(),
         Values::Keys => "[<key>, …]".to_owned(),
         Values::Resources => "[<resource>, …]".to_owned(),
+        Values::Data => "[<data>, …]".to_owned(),
         Values::Levels => "[<resource> | [<resource>, …], …]".to_owned(),
         Values::Resource(_) => "<resource>".to_owned(),
         Values::Path => "<path>".to_owned(),

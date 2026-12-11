@@ -480,6 +480,10 @@ impl Completer<'_> {
                 }
             }
             Values::Resources | Values::Levels => self.resources(&[]),
+            Values::Data => {
+                let data = self.compilation.registry.schema.expand("data");
+                self.resources(&data);
+            }
             Values::Wrap => self.symbols(&["values", "40"]),
             Values::Number => self.symbols(&["10"]),
             Values::Numbers => self.symbols(&["1.5", "[1, 2]"]),
@@ -710,7 +714,7 @@ mod tests {
         assert_eq!(labels(&at("c.cac", "|")), ["check"]);
         assert_eq!(
             labels(&at("v.cav", "view v {\n  |")),
-            ["select", "zone", "edges", "style", "render", "title", "description", "group", "failing", "carries"]
+            ["select", "zone", "edges", "style", "render", "title", "description", "group", "failing"]
         );
         assert_eq!(
             labels(&at("c.cac", "check c {\n  |")),

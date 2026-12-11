@@ -544,6 +544,7 @@ A group stands for its kinds wherever a kind is expected (`ref(transit)`, `selec
 | `node_labels` | `[<key>, …]` | `[label]` | attributes shown in nodes and frames |
 | `node_labels_wrap` | `<number>` |  | width of the text of nodes and frames, in characters: a longer line goes on to the next between words |
 | `edge_labels` | `[<label>, …]` | `[port]` | labels of the edges; unless written, a diagram of more than 20 edges leaves them to the tooltips |
+| `carries_only` | `[<data>, …]` |  | the only data the edges show among those they carry, a data with what it contains: in their labels, tooltips, the text, the tables and the messages of a sequence; every data unless written |
 | `legend` | `true \| false` | `false` | legend of the style rules carrying a `legend` |
 | `icons` | `true \| false` | `true` | icon of its kind in each node and frame |
 | `satellites` | `true \| false` | `false` | a node exchanging with two frames or more drawn once in each of them, in gray, rather than once with every edge pulled to it (SVG); the default of a project in `cadastre.toml` (`[render] satellites = true`) |
@@ -587,7 +588,6 @@ For the readers of the view: shown by the site, the previews and the playground.
 | `description` | `<string>` |  | what the view shows and what it is for, a sentence or two |
 | `group` | `<string>` |  | where its readers find the view in the site: a folder, `/` between a folder and its subfolders (`"Network/Security"`); the folder and the file of the view otherwise |
 | `failing` | `[<resource>, …]` |  | a scenario: the resources failing together (a system, as what it contains); `down` the resources unavailable then |
-| `carries` | `[<resource>, …]` |  | the data the edges show in their `carries` (labels, tooltips, tables), a data with what it contains; the others left out |
 
 ### Values of `edge_labels`
 

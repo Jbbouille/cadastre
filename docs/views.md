@@ -238,7 +238,7 @@ render svg {
 | Placing along the data | `placement: data` |
 | Where the data go and the dot of the caller, without moving the diagram | `arrows: data` |
 | Systems (frames) as small as they can be | `frames: compact` |
-| Only some data on the edges | `carries: [<data>, …]` in the view |
+| Only some data on the edges | `carries_only: [<data>, …]` |
 | A node at the top of its frame | `first: [<node>]` |
 | Edges that detour through their labels | `edge_labels_layout: free`, possibly `routing: polyline` |
 | Long labels | `edge_labels_wrap: 40` or `edge_labels_wrap: values` |
