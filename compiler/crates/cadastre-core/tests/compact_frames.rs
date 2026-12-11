@@ -3,11 +3,11 @@
 use cadastre_core::{SourceFile, build, compile};
 
 const REGISTRY: &str = r#"
-system gc {
-  database basex { -> relay : tcp/1 [flow] }
-  app gc2000
+system billing {
+  database ledger { -> relay : tcp/1 [flow] }
+  app invoices
 }
-app relay { -> gc2000 : tcp/1 [flow] }
+app relay { -> invoices : tcp/1 [flow] }
 "#;
 
 fn dot(render: &str) -> String {
