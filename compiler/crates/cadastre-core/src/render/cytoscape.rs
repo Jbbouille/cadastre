@@ -327,4 +327,14 @@ mod movable_tests {
         assert!(box_style.contains(" user-select: none;"), "{box_style}");
         assert!(box_style.contains("-webkit-user-select: none;"), "{box_style}");
     }
+
+    /// Windows has no hand among its pointers: a browser draws its own, white whatever the
+    /// pointers chosen (black, larger). The drawing is moved with those of the system there.
+    #[test]
+    fn a_diagram_is_moved_with_the_pointers_of_the_system_on_windows() {
+        let script = include_str!("zoom.js");
+        assert!(script.contains(r#"cursor: ${SYSTEM_POINTERS ? "default" : "grab"};"#));
+        assert!(script.contains(r#"cursor: ${SYSTEM_POINTERS ? "move" : "grabbing"};"#));
+        assert!(!script.contains("cursor: grab"), "a hand whatever the platform");
+    }
 }

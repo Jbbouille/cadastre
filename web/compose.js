@@ -22,6 +22,8 @@ const COMPOSED = "composed.cav";
 const CANDIDATE = "cadastre-candidate-";
 // A view handed over by the playground (an opened folder): its files, for this tab only.
 const HANDOVER = "cadastre-compose";
+// The pointers of the system for what is dragged, where a browser draws its own hand (zoom.js).
+document.documentElement.classList.toggle("system-pointers", Boolean(globalThis.cadastreZoom?.systemPointers));
 
 // The words of the page in the language of the reader. English is the key.
 const LANGUAGES = {

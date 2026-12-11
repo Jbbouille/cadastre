@@ -15,6 +15,7 @@ The compiler, the VS Code extension, the IntelliJ plugin and the WebAssembly mod
 ## Unreleased
 
 - **The composer of views: words dragged to their place.** A proposal is dragged into the sentence, where it goes among the kinds, the layers or the levels of frames (or onto the diagram, as by a click), and the words of the sentence are dragged into another order; the diagram shows what it gives before it is dropped, Escape leaves it as it was.
+- **Moving a diagram on Windows, with the pointers of the system**: the hand shown over a diagram and while moving it (`grab`, `grabbing`) is drawn by the browser on Windows, white whatever the pointers chosen in the settings (black, inverted, larger), and at times not shown at all, in the VS Code preview among others. On Windows a diagram now keeps the arrow, and shows the four arrows while it is moved; the words dragged in the composer show the four arrows too. Nothing changes on macOS and Linux, where the hand is a pointer of the system.
 - **Moving a diagram no longer selects its text**, in the site, the playground, the composer and the VS Code preview: a drag starting on a label of a node or an edge selected the labels on its way rather than only moving the drawing.
 
 ## 0.7.0
