@@ -14,10 +14,15 @@
   };
   // CSS pixels per unit of a drawing of Graphviz (points).
   const PX_PER_PT = 4 / 3;
+  // Windows has no hand among its pointers to move a drawing with: a browser draws its own
+  // there, white whatever the pointers chosen (black, inverted, larger), and at times not at
+  // all. The pointers of the system are used on it: the arrow, the four arrows while moving.
+  const NAVIGATOR = global.navigator || {};
+  const SYSTEM_POINTERS = /^Win/i.test((NAVIGATOR.userAgentData && NAVIGATOR.userAgentData.platform) || NAVIGATOR.platform || "");
   const STYLE = `
-.cz-box { position: relative; overflow: hidden; touch-action: none; cursor: grab; outline: none;
+.cz-box { position: relative; overflow: hidden; touch-action: none; cursor: ${SYSTEM_POINTERS ? "default" : "grab"}; outline: none;
   -webkit-user-select: none; user-select: none; }
-.cz-box.cz-moving { cursor: grabbing; }
+.cz-box.cz-moving { cursor: ${SYSTEM_POINTERS ? "move" : "grabbing"}; }
 .cz-box > svg { display: block; width: 100%; height: 100%; max-width: none; }
 .cz-bar { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; z-index: 1; opacity: .85; }
 .cz-bar:hover { opacity: 1; }
@@ -362,5 +367,5 @@ svg.cz-focus g.node:not(.cz-lit), svg.cz-focus g.edge:not(.cz-lit) { opacity: .1
     return { fit, actual, zoom, state: () => ({ ...view }) };
   }
 
-  global.cadastreZoom = { attach };
+  global.cadastreZoom = { attach, systemPointers: SYSTEM_POINTERS };
 })(globalThis);
