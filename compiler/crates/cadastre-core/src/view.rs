@@ -841,7 +841,9 @@ impl Validator<'_> {
     }
 
     fn follow(&mut self, follow: &Follow) {
-        self.resource(&follow.data, &["data"], "data");
+        // A data, or a kind of the project made from it (`kind dataset { like: data }`).
+        let data = self.registry.schema.expand("data");
+        self.resource(&follow.data, &data, "data");
         // A kind or a group, otherwise a resource.
         for name in follow.relay.iter().chain(&follow.relay_to) {
             if self.registry.schema.expand(&name.text).is_empty() {
@@ -852,7 +854,7 @@ impl Validator<'_> {
             self.resource(from, &self.registry.schema.expand("flow_endpoint"), "flow_endpoint");
         }
         for name in follow.side.iter().filter(|n| n.text != "all") {
-            self.resource(name, &["data"], "data");
+            self.resource(name, &data, "data");
         }
         for (option, span) in &follow.invalid_options {
             self.diagnostics.push(
@@ -2276,7 +2278,8 @@ fn follow_edges(ctx: &Ctx, follow: &Follow, filter: Option<&Predicate>) -> Vec<B
         Resolution::Resolved(id) => Some(id),
         _ => None,
     };
-    let Some(data) = resolve(&follow.data, &["data"]) else { return Vec::new() };
+    let data_kinds = registry.schema.expand("data");
+    let Some(data) = resolve(&follow.data, &data_kinds) else { return Vec::new() };
     let carries = |index: usize| {
         let link = Holder::Link(index);
         ctx.model.reference(link, "carries").contains(&data)
@@ -2425,7 +2428,7 @@ fn with_side(
     let side: Vec<ResourceId> = follow
         .side
         .iter()
-        .filter_map(|name| match resolver.resolve(&reference(name), None, &["data"]) {
+        .filter_map(|name| match resolver.resolve(&reference(name), None, &registry.schema.expand("data")) {
             Resolution::Resolved(id) => Some(id),
             _ => None,
         })

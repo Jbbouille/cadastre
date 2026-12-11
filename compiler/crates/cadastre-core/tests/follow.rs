@@ -202,3 +202,33 @@ edges
     let all = text(", side: all");
     assert!(all.contains("extractor -> directory") && all.contains("broker -> billing"), "{all}");
 }
+
+#[test]
+fn a_kind_of_the_project_made_from_data_is_followed() {
+    // A data in parts (`kind dataset { like: data, parents: data }`): a part is carried by the
+    // links as a data is, and a view names it wherever it names a data, in `follow` and its
+    // `side`.
+    let registry = "kind dataset { like: data, parents: data }\n\
+                    data prices { dataset shelf-prices }\n\
+                    data stores { dataset store-hours }\n\
+                    app pricing {\n  -> hub : sftp [flow] { exchange: push, carries: [shelf-prices] }\n  \
+                    -> directory : https [flow] { exchange: push, carries: [store-hours] }\n}\n\
+                    app hub { -> shelves : https [flow] { exchange: push, carries: [shelf-prices] } }\n\
+                    app shelves\napp directory\n";
+    let text = |options: &str| {
+        let views = format!(
+            "view v {{\n  select app\n  edges follow(shelf-prices, from: pricing{options})\n  render text {{ edge_labels: [step] }}\n}}"
+        );
+        let c = compile(&[
+            SourceFile { path: "a.ca".into(), text: registry.into() },
+            SourceFile { path: "v.cav".into(), text: views },
+        ]);
+        let errors: Vec<_> = c.diagnostics.iter().filter(|d| d.severity == Severity::Error).collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        build(&c, None).0[0].content.clone()
+    };
+    let path = text("");
+    assert!(path.contains("pricing -> hub") && path.contains("hub -> shelves"), "{path}");
+    assert!(!path.contains("pricing -> directory"), "{path}");
+    assert!(text(", side: [store-hours]").contains("pricing -> directory"));
+}
