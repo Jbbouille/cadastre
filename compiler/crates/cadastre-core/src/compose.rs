@@ -195,19 +195,19 @@ pub static RECIPES: &[Recipe] = &[
         id: "around",
         asks: Some("any"),
         asks_to: None,
-        body: "select {kind} where name = {x} with ends\nedges  [flow]\nrender svg { orientation: data }",
+        body: "select {kind} where name = {x} with ends\nedges  [flow]\nrender svg { arrows: data }",
     },
     Recipe {
         id: "system-flows",
         asks: Some("system"),
         asks_to: None,
-        body: "select app, job, database, saas where ancestor(system) = {x} with ends group-by system\nedges  [flow]\nrender svg { orientation: data }",
+        body: "select app, job, database, saas where ancestor(system) = {x} with ends group-by system\nedges  [flow]\nrender svg { arrows: data }",
     },
     Recipe {
         id: "landscape",
         asks: None,
         asks_to: None,
-        body: "select system, saas\nedges  lift([flow], via: ancestor(system))\nrender svg { orientation: data }",
+        body: "select system, saas\nedges  lift([flow], via: ancestor(system))\nrender svg { arrows: data }",
     },
     Recipe {
         id: "site-network",
@@ -219,13 +219,13 @@ pub static RECIPES: &[Recipe] = &[
         id: "personal-data",
         asks: None,
         asks_to: None,
-        body: "select app, job, database, saas without isolated\nedges  [flow] where carries.classification = personal\nrender svg { orientation: data, edge_labels: [port, carries] }",
+        body: "select app, job, database, saas without isolated\nedges  [flow] where carries.classification = personal\nrender svg { arrows: data, edge_labels: [port, carries] }",
     },
     Recipe {
         id: "data-trail",
         asks: Some("data"),
         asks_to: None,
-        body: "select app, job, database, saas without isolated\nedges  follow({x})\nrender svg { orientation: data, edge_labels: [step, port] }",
+        body: "select app, job, database, saas without isolated\nedges  follow({x})\nrender svg { arrows: data, placement: data, edge_labels: [step, port] }",
     },
     Recipe {
         id: "failure",
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn the_parts_of_a_view_with_their_ranges() {
-        let text = "// the flows\nview flows {\n  title: \"Les flux — tous\"\n  select app, database where ancestor(system) = billing with ends group-by system\n  edges [flow], lift([auth], via: on)\n  render svg { orientation: data, legend: true }\n}\n";
+        let text = "// the flows\nview flows {\n  title: \"Les flux — tous\"\n  select app, database where ancestor(system) = billing with ends group-by system\n  edges [flow], lift([auth], via: on)\n  render svg { arrows: data, legend: true }\n}\n";
         let views = parts(text);
         let view = &views[0];
         assert_eq!(view["name"], "flows");
@@ -552,7 +552,7 @@ mod tests {
             range(&view["select"]["range"]).starts_with("select app")
                 && range(&view["select"]["range"]).ends_with("group-by system")
         );
-        assert_eq!(range(&view["render"]["range"]), "render svg { orientation: data, legend: true }");
+        assert_eq!(range(&view["render"]["range"]), "render svg { arrows: data, legend: true }");
         let end = view["end"].as_u64().unwrap() as usize;
         assert_eq!(units[end], u16::from(b'}'));
     }

@@ -24,7 +24,7 @@ view landscape {
   description: "The flows between the systems, lifted from the flows between their apps; the SaaS and the shared services around them."
   select system, saas, app, database where kind = system or not exists(parent)
   edges  lift([flow], via: system?.ancestor(system))
-  render svg { orientation: data }
+  render svg { arrows: data, placement: data }
 }
 
 // Who produces and who consumes the prices topic.
@@ -33,7 +33,7 @@ view prices-topic {
   description: "Who produces and who consumes the item prices on the Kafka topic."
   select app, job, saas
   edges  [flow] where channel has prices
-  render svg { orientation: data }
+  render svg { arrows: data, placement: data }
 }
 
 // The item prices, followed from the pricing UI in the direction of the data:
@@ -43,7 +43,7 @@ view price-chain {
   description: "The item prices, followed step by step from the pricing push to the stores and the e-commerce site."
   select app, job, saas, server without isolated
   edges  follow(item-prices, from: pricing.ui)
-  render svg, text { orientation: data, edge_labels: [step, port] }
+  render svg, text { arrows: data, placement: data, edge_labels: [step, port] }
 }
 
 // Everything going through the file hub.
@@ -52,7 +52,7 @@ view file-hub {
   description: "The files exchanged through the product file hub: which app sends what, by which protocol."
   select app, job, saas, server
   edges  [flow] where target = filehub or source = filehub
-  render svg { orientation: data, edge_labels: [port, carries] }
+  render svg { arrows: data, placement: data, edge_labels: [port, carries] }
 }
 
 // What must be validated with the teams.

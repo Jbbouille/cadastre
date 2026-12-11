@@ -11,7 +11,7 @@ present, the labels of each direction apart (`→ jobs, data`, `← disk-blocks`
 
 ## Who opens the connection, beyond the SVG
 
-`initiator` marks with a dot the end that opens the connection in data orientation, in the SVG
+`initiator` marks with a dot the end that opens the connection with `arrows: data`, in the SVG
 (Graphviz and ELK), the DOT and the view to move by hand. Open:
 
 - Mermaid, which has no tail markers: the label prefixed, or nothing;

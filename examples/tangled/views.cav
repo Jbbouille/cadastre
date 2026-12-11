@@ -25,7 +25,8 @@ view tangled-systems {
   edges  [flow] where source.ancestor(system) in [sys-15, sys-16, sys-17, sys-18]
     or target.ancestor(system) in [sys-15, sys-16, sys-17, sys-18]
   render svg {
-    orientation: data
+    arrows: data
+    placement: data
     node_labels: [label]
     edge_labels: [carries]
     spacing: [1.2, 1.6]
@@ -42,7 +43,8 @@ view tangled-hub {
   edges  [flow, trigger] where source in [sys-14.app-164, sys-14.app-165, sys-14.db-01]
     or target in [sys-14.app-164, sys-14.app-165, sys-14.db-01]
   render svg {
-    orientation: data
+    arrows: data
+    placement: data
     node_labels: [label]
     edge_labels: [carries]
     edge_labels_wrap: values
@@ -63,7 +65,8 @@ view tangled-lifted {
     via: on?)
   render svg {
     satellites: false
-    orientation: data
+    arrows: data
+    placement: data
     node_labels: [label]
     edge_labels: [carries]
     edge_labels_wrap: 40
@@ -86,7 +89,8 @@ view tangled-backup {
   }
   render svg {
     direction: lr
-    orientation: data
+    arrows: data
+    placement: data
     node_labels: [label, ip, model]
     edge_labels: [port, carries]
     edge_labels_wrap: values
@@ -135,7 +139,8 @@ view tangled-zones {
     or target.ancestor(system) = sys-01
     or source.name in [sys-04.app-013, sys-14.app-164]
   render svg {
-    orientation: data
+    arrows: data
+    placement: data
     node_labels: [label]
     edge_labels: [carries]
     edge_labels_wrap: values

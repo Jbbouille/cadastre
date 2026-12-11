@@ -67,7 +67,11 @@ pub enum Routing {
 pub struct RenderOptions {
     pub formats: Vec<String>,
     pub direction: Direction,
-    pub orientation: Orientation,
+    /// What the arrows say (`arrows`): who opens the connection, or where the data go.
+    pub arrows: Orientation,
+    /// What the layout follows (`placement`): the connection (the caller before what it calls)
+    /// or the data (`exchange`).
+    pub placement: Orientation,
     pub node_labels: Vec<String>,
     pub edge_labels: Vec<String>,
     /// Whether `edge_labels` is written in the view: written, the labels are drawn whatever the
@@ -86,7 +90,7 @@ pub struct RenderOptions {
     /// In a frame, the nodes of one kind with exactly the same edges drawn as one box listing
     /// them, with one edge per shared exchange (SVG).
     pub twins: bool,
-    /// With `orientation: data`, a dot at the end that opens the connection (`initiator`).
+    /// With `arrows: data`, a dot at the end that opens the connection (`initiator`).
     pub initiator: bool,
     /// Levels of frames or nodes to place in this order, top to bottom (`tb`, `bt`) or left to
     /// right (`lr`, `rl`), several on a level (`[[a, b], c]`): a hint for the layout, real edges
@@ -130,7 +134,8 @@ impl RenderOptions {
         let mut options = Self {
             formats: vec!["svg".to_owned()],
             direction: Direction::LeftRight,
-            orientation: Orientation::Connection,
+            arrows: Orientation::Connection,
+            placement: Orientation::Connection,
             node_labels: vec!["label".to_owned()],
             edge_labels: vec!["port".to_owned()],
             edge_labels_written: false,
@@ -201,8 +206,18 @@ impl RenderOptions {
                 ("edge_labels_wrap", "values") => options.wrap = Some(Wrap::Values),
                 ("edge_labels_wrap", v) => options.wrap = v.parse().ok().filter(|&w| w > 0).map(Wrap::Width),
                 ("node_labels_wrap", v) => options.node_wrap = v.parse().ok().filter(|&w| w > 0),
-                ("orientation", "data") => options.orientation = Orientation::Data,
-                ("orientation", _) => options.orientation = Orientation::Connection,
+                ("arrows", "data") => options.arrows = Orientation::Data,
+                ("arrows", _) => options.arrows = Orientation::Connection,
+                ("placement", "data") => options.placement = Orientation::Data,
+                ("placement", _) => options.placement = Orientation::Connection,
+                // Replaced by `arrows` and `placement` (reported by `validate`): the arrows and
+                // the layout along the data, as before, unless `placement` says otherwise.
+                ("orientation", v) => {
+                    options.arrows = if v == "data" { Orientation::Data } else { Orientation::Connection };
+                    if !render.options.iter().any(|o| o.key == "placement") {
+                        options.placement = options.arrows;
+                    }
+                }
                 ("node_labels", _) => options.node_labels = words,
                 ("edge_labels", _) => {
                     options.edge_labels = words.into_iter().filter(|w| w != "none").collect();
@@ -581,6 +596,19 @@ impl Validator<'_> {
                         Diagnostic::error(format!("{}: a list cannot contain a list", option.key), nested.span)
                             .with_help("only `stack` groups items in levels: `stack: [[a, b], c]`"),
                     );
+                }
+                if option.key == "orientation" {
+                    let (arrows, placement) = match option.value.raw.as_str() {
+                        "data" => ("arrows: data, placement: data", "the arrows and the layout along the data"),
+                        _ => ("arrows: connection", "the arrows from who opens the connection"),
+                    };
+                    self.diagnostics.push(
+                        Diagnostic::warning("orientation is replaced by arrows and placement", option.key_span)
+                            .with_help(format!(
+                                "`{arrows}`: {placement}; `arrows: data` alone keeps the layout of the connections"
+                            )),
+                    );
+                    continue;
                 }
                 let Some(definition) = vocabulary::find(vocabulary::RENDER_OPTIONS, &option.key) else {
                     self.unknown(

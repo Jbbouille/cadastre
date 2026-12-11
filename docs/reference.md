@@ -539,14 +539,15 @@ A group stands for its kinds wherever a kind is expected (`ref(transit)`, `selec
 | Option | Values | Default | Meaning |
 |---|---|---|---|
 | `direction` | `lr \| rl \| tb \| bt` | `lr` | direction of the edges: left to right, right to left, top to bottom, bottom to top |
-| `orientation` | `connection \| data` | `connection` | arrow from the initiator of the connection, or along the data (`exchange`) |
+| `arrows` | `connection \| data` | `connection` | what the arrows say: from who opens the connection, or where the data go (`exchange`), with a dot at the end that opens it (`initiator`); the layout does not move |
+| `placement` | `connection \| data` | `connection` | what the layout follows: the connection (the caller before what it calls), or the data (`exchange`, a reader after what it reads), whatever the arrows |
 | `node_labels` | `[<key>, …]` | `[label]` | attributes shown in nodes and frames |
 | `node_labels_wrap` | `<number>` |  | width of the text of nodes and frames, in characters: a longer line goes on to the next between words |
 | `edge_labels` | `[<label>, …]` | `[port]` | labels of the edges; unless written, a diagram of more than 20 edges leaves them to the tooltips |
 | `legend` | `true \| false` | `false` | legend of the style rules carrying a `legend` |
 | `icons` | `true \| false` | `true` | icon of its kind in each node and frame |
 | `satellites` | `true \| false` | `false` | a node exchanging with two frames or more drawn once in each of them, in gray, rather than once with every edge pulled to it (SVG); the default of a project in `cadastre.toml` (`[render] satellites = true`) |
-| `initiator` | `true \| false` | `true` | with `orientation: data`, a dot at the end that opens the connection (the source of the link as written), the arrowhead following the data (SVG) |
+| `initiator` | `true \| false` | `true` | with `arrows: data`, a dot at the end that opens the connection (the source of the link as written), the arrowhead following the data (SVG) |
 | `twins` | `true \| false` | `true` | in a frame, the nodes of one kind with exactly the same edges drawn as one box listing them, with one edge per shared exchange (SVG) |
 | `title` | `true \| false` | `true` | title of a sequence diagram drawing a single process: its label |
 | `columns` | `[<key or path>, …]` |  | columns of a table (`csv`, `tsv`, `markdown`, `html`, `xlsx`): keys, pseudo-attributes or paths, or their count, then a header, quoted: `"on.ancestor(site) as Site"`, `"count(on) as Servers"` |

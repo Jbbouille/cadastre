@@ -38,7 +38,7 @@ Crossings and drawn edges of each view, laid out by Graphviz, before and after t
 | `tangled-network` | 50 → 45 | 6 → 4 |
 | `tangled-zones` | 50 → 45 | 3 → 2 |
 
-`tangled-lifted` keeps 15 crossings in every order tried: they come from a cycle, `app-160` feeding jobs that feed `saas-06`, which feeds jobs that feed `app-160` back; drawn in the direction of the data, part of the cycle runs backwards and crosses the fan of jobs. Drawn by connection instead (`orientation: connection`), it has 59.
+`tangled-lifted` keeps 15 crossings in every order tried: they come from a cycle, `app-160` feeding jobs that feed `saas-06`, which feeds jobs that feed `app-160` back; drawn in the direction of the data, part of the cycle runs backwards and crosses the fan of jobs. Drawn by connection instead (`arrows: connection`, `placement: connection`), it has 59.
 
 ```
 cadastre build examples/tangled --out out

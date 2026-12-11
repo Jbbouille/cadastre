@@ -36,7 +36,7 @@ view landscape {
   description: "The flows between the systems and the SaaS, in the direction of the data."
   select system, saas
   edges  lift([flow], via: ancestor(system))
-  render svg { orientation: data }
+  render svg { arrows: data, placement: data }
 }
 
 view to-verify {
@@ -91,7 +91,7 @@ view customer-trail {
   description: "The customer details followed step by step from the CRM database."
   select app, database without isolated
   edges  follow(customer, from: crmdb)
-  render svg { orientation: data, edge_labels: [step, port] }
+  render svg { arrows: data, placement: data, edge_labels: [step, port] }
 }
 
 view fw01-matrix {

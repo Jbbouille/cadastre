@@ -19,7 +19,7 @@ view network {
 3. **`lift`** replaces the ends of edges by their parent, their site, their system… before that test.
 4. **Frames**: `group-by` puts each node into the frame of its site, its system…; then `zone` takes some nodes or frames into frames of its own.
 5. **`style`**: the default theme, then the project style, then the view style; the last rule wins.
-6. **`render`**: the layout follows the edges; `stack`, `cross` and `orientation` give hints.
+6. **`render`**: the layout follows the edges; `stack`, `cross` and `placement` give hints.
 
 Most surprises come from step 2: a node that is not selected loses its edges.
 
@@ -129,7 +129,7 @@ Good to know:
 view invoice-chain {
   select app, job, saas, server without isolated
   edges  follow(invoices, from: billing.portal)
-  render svg { orientation: data, edge_labels: [step, port] }
+  render svg { arrows: data, placement: data, edge_labels: [step, port] }
 }
 ```
 
@@ -202,7 +202,8 @@ render svg {
 | Option | Effect | Example |
 |---|---|---|
 | `direction` | `lr` (default), `rl`, `tb`, `bt` | `bt`: storage flows going up to the storage |
-| `orientation: data` | arrows **and layout** along the data: a reader (`pull`) is placed after what it reads | extractors, then the integration that reads them, then its targets |
+| `arrows: data` | arrows along the data, a dot at the caller; the layout does not move | a diagram laid out by its calls, where each flow says where the data go and who connects |
+| `placement: data` | layout along the data: a reader (`pull`) is placed after what it reads | extractors, then the integration that reads them, then its targets |
 | `stack` | frames or nodes in this order **along** the direction; a nested list puts several on a level | `[[colo-1, colo-2], netco-mpls, [dc-alpha, dc-beta]]` |
 | `cross` | frames or nodes in this order **across** the direction | the colocations above the data centers in `lr` |
 | `first`, `last` | frames or nodes first or last **in their frame** | `first: [router-a, router-b]`: the routers above the switches of their room |
@@ -226,7 +227,7 @@ render svg {
 | One edge per site rather than per cable | `select site` + `lift(peer, via: ancestor(site))` |
 | One node per system | `select system, app, saas where kind = system or not exists(ancestor(system))` + `lift([flow], via: ancestor(system)?)` |
 | The flows around a system | `edges [flow] where source.ancestor(system) = billing or target.ancestor(system) = billing`, with `with ends` on `select` |
-| The path of a business object | `follow(<data>, from: <start>)` + `orientation: data` + `edge_labels: [step]` |
+| The path of a business object | `follow(<data>, from: <start>)` + `arrows: data, placement: data` + `edge_labels: [step]` |
 | The VMs inside their server | `select server, app group-by cluster > on` |
 | The servers of a pool, and what runs on it | `select server, app group-by pool` |
 | The apps by middleware | `select app group-by component`, or a free key: `group-by middleware` |
@@ -234,7 +235,8 @@ render svg {
 | An edge that must not move the nodes | `style { edges where … { layout: free } }` |
 | Ordering frames | `stack` (along the direction, nested lists for a level), `cross` (across) |
 | A frame no key gives | `zone <name> "<title>" [members]`, then its name in `stack` and `cross` |
-| Placing along the data | `orientation: data` |
+| Placing along the data | `placement: data` |
+| Where the data go and the dot of the caller, without moving the diagram | `arrows: data` |
 | Only some data on the edges | `carries: [<data>, …]` in the view |
 | A node at the top of its frame | `first: [<node>]` |
 | Edges that detour through their labels | `edge_labels_layout: free`, possibly `routing: polyline` |

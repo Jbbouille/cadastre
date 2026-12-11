@@ -26,7 +26,7 @@ The decisions behind the language and the compiler, in short. The [guide](guide.
 | Partial knowledge | An imprecise model is accepted, a wrong model is rejected: missing required attributes and approximate placements are reported as "incomplete"; `confidence` (`confirmed` by default, `assumed`, `doubtful`), `question`, `scope: external` |
 | Traversals | Explicit `through` on flows (firewalls, tunnels, NAT, egress proxy); no routing-based deduction in v1 |
 | Link layers | Free labels; `flow`, `auth` and `trigger` are standard |
-| Views | `select`, `where`, `group-by` (nested), `zone`, `edges`, `lift`, `follow`, `through: show`, `style`, `render` (connection or data orientation, layout hints) |
+| Views | `select`, `where`, `group-by` (nested), `zone`, `edges`, `lift`, `follow`, `through: show`, `style`, `render` (arrows and placement along the connection or the data, layout hints) |
 | `lift` | Lifts any edge (flow, reference, connector) along a path (`on`, `on?.ancestor(subnet)`, `ancestor(system)`); loops dropped and parallel edges merged by default, provenance kept |
 | `follow` | Follows a business object along the links that carry it (directly or through a channel), in the direction of the data, from a starting point; numbers the steps. End-to-end flows are derived, never declared |
 | Rules (Datalog) | Left out of v1. `lift` and `where` cover the need; a simple `check` operator may come before any rule engine |

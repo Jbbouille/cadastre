@@ -231,12 +231,12 @@ fn cross_orders_across_the_direction() {
 }
 
 #[test]
-fn the_data_orientation_also_orients_the_layout() {
-    // An ESB reads the extractors (`pull`) and pushes to a portal: with `orientation: data`, the
+fn placed_along_the_data() {
+    // An ESB reads the extractors (`pull`) and pushes to a portal: with `placement: data`, the
     // extractors come before the ESB, as the arrows say.
     let registry = "app esb {\n  -> extractor : sftp [flow] { exchange: pull }\n  -> portal : https [flow] { exchange: push }\n}\n\
                     app extractor\napp portal";
-    let view = "view data {\n  select app\n  edges [flow]\n  render dot, mermaid, ascii { orientation: data, edge_labels: [none] }\n}";
+    let view = "view data {\n  select app\n  edges [flow]\n  render dot, mermaid, ascii { arrows: data, placement: data, edge_labels: [none] }\n}";
     let c = compile(&[
         SourceFile { path: "a.ca".into(), text: registry.into() },
         SourceFile { path: "v.cav".into(), text: view.into() },

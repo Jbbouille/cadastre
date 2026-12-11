@@ -623,13 +623,13 @@ style {
         (string)))))
 
 ==================
-View with data orientation
+View with arrows along the data
 ==================
 
 view lineage {
   select app, job where confidence != confirmed or incomplete
   edges  [flow] where channel has tarif and exists(exchange)
-  render svg { orientation: data, node_labels: [label, runtime], edge_labels: [description] }
+  render svg { arrows: data, node_labels: [label, runtime], edge_labels: [description] }
 }
 
 ---

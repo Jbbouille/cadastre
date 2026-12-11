@@ -642,7 +642,7 @@ function candidates(parts) {
     if (can && format !== current.format) add("draw", t(label), setRender({ ...render, formats: [format, ...others] }), "always");
   }
   if (current.format === "svg") {
-    if (option(render, "orientation") !== "data") add("draw", t("in the direction of the data"), setRender(withOption(render, "orientation", "data")), "draw");
+    if (option(render, "arrows") !== "data") add("draw", t("in the direction of the data"), setRender(withOption(render, "arrows", "data")), "draw");
     if (option(render, "legend") !== "true") add("draw", t("legend"), setRender(withOption(render, "legend", "true")), "draw");
   }
   return list;

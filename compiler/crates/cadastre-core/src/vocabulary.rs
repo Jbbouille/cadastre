@@ -175,10 +175,16 @@ pub static RENDER_OPTIONS: &[OptionDef] = &[
         "direction of the edges: left to right, right to left, top to bottom, bottom to top",
     ),
     option(
-        "orientation",
+        "arrows",
         Values::Closed(ORIENTATIONS),
         "connection",
-        "arrow from the initiator of the connection, or along the data (`exchange`)",
+        "what the arrows say: from who opens the connection, or where the data go (`exchange`), with a dot at the end that opens it (`initiator`); the layout does not move",
+    ),
+    option(
+        "placement",
+        Values::Closed(ORIENTATIONS),
+        "connection",
+        "what the layout follows: the connection (the caller before what it calls), or the data (`exchange`, a reader after what it reads), whatever the arrows",
     ),
     option("node_labels", Values::Keys, "[label]", "attributes shown in nodes and frames"),
     option(
@@ -211,7 +217,7 @@ pub static RENDER_OPTIONS: &[OptionDef] = &[
         "initiator",
         Values::Closed(BOOLEANS),
         "true",
-        "with `orientation: data`, a dot at the end that opens the connection (the source of the link as written), the arrowhead following the data (SVG)",
+        "with `arrows: data`, a dot at the end that opens the connection (the source of the link as written), the arrowhead following the data (SVG)",
     ),
     option(
         "twins",

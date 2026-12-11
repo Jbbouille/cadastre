@@ -282,7 +282,8 @@ pub fn svg(scene: &Scene) -> Result<String, String> {
         }
         let points: Vec<String> = line.iter().map(|(x, y)| format!("{x:.1},{y:.1}")).collect();
         let (start, end) = match d.arrow {
-            Arrow::Forward | Arrow::Back => (String::new(), format!(" marker-end=\"url(#{marker})\"")),
+            Arrow::Forward => (String::new(), format!(" marker-end=\"url(#{marker})\"")),
+            Arrow::Back => (format!(" marker-start=\"url(#{marker})\""), String::new()),
             Arrow::Both => (format!(" marker-start=\"url(#{marker})\""), format!(" marker-end=\"url(#{marker})\"")),
             Arrow::None => (String::new(), String::new()),
         };
