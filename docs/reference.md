@@ -563,6 +563,7 @@ Options that only steer where a diagram puts things, when the default layout doe
 
 | Option | Values | Default | Meaning |
 |---|---|---|---|
+| `frames` | `spread \| compact` | `spread` | frames laid out with the flows of the whole view, or each as small as it can be: the ranks of its own edges only, an edge leaving it and coming back drawn backwards if need be (Graphviz) |
 | `layout` | `graphviz \| elk` | `graphviz` | engine laying out the SVG: Graphviz, or Eclipse ELK (a compiler built with the `elk` feature), drawn by the compiler |
 | `stack` | `[<resource> \| [<resource>, …], …]` | `[]` | frames or nodes placed in this order along the direction; a nested list puts several on a level |
 | `cross` | `[<resource>, …]` | `[]` | frames or nodes placed in this order across the direction |

@@ -1811,10 +1811,12 @@ pub fn dot(scene: &Scene) -> String {
     // Ranks computed over the whole graph rather than frame by frame (`newrank`): far fewer
     // crossings and shorter edges on a dense view with frames, the frames laid out as the flows
     // go. Not with the hints that order the ranks (`stack`, `first`, `last`, `cross`), which the
-    // frame-by-frame ranking follows better.
+    // frame-by-frame ranking follows better, nor with `frames: compact`: ranked by itself, a
+    // frame only spans the ranks of its own edges, rather than those of the chains that leave it
+    // and come back.
     let newrank = {
         let o = &graph.options;
-        if o.stack.is_empty() && o.first.is_empty() && o.last.is_empty() && o.cross.is_empty() {
+        if o.stack.is_empty() && o.first.is_empty() && o.last.is_empty() && o.cross.is_empty() && !o.compact_frames {
             ", newrank=true"
         } else {
             ""

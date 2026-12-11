@@ -150,6 +150,7 @@ pub fn anonymize(files: &[SourceFile]) -> Anonymized {
             "orientation",
             "arrows",
             "placement",
+            "frames",
             "layout",
             "routing",
             "legend",

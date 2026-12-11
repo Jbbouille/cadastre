@@ -237,6 +237,7 @@ render svg {
 | A frame no key gives | `zone <name> "<title>" [members]`, then its name in `stack` and `cross` |
 | Placing along the data | `placement: data` |
 | Where the data go and the dot of the caller, without moving the diagram | `arrows: data` |
+| Systems (frames) as small as they can be | `frames: compact` |
 | Only some data on the edges | `carries: [<data>, …]` in the view |
 | A node at the top of its frame | `first: [<node>]` |
 | Edges that detour through their labels | `edge_labels_layout: free`, possibly `routing: polyline` |
