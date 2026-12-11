@@ -49,6 +49,9 @@
   .word.before::before { left: -6px; } .word.after::after { right: -6px; }
   .droppable { outline: 2px dashed var(--added); outline-offset: -2px; }
   body.dragging, body.dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  /* On Windows the pointers of the system, which follow those chosen, not the hand a browser draws (zoom.js). */
+  .system-pointers .word.movable { cursor: move; }
+  .system-pointers body.dragging, .system-pointers body.dragging * { cursor: move !important; }
   #dragged { position: fixed; z-index: 10; padding: 1px 10px; border: 1px solid var(--added); border-radius: 999px; background: var(--bg);
              font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none; }
   #sentence .swap { border: none; background: transparent; padding: 0 2px; color: var(--muted); }
