@@ -33,9 +33,38 @@ Open:
 - IntelliJ, which opens the SVG in its image editor: the preview in a browser panel (JCEF) with the
   same script would bring the zoom, the bubbles telling where the data of an edge go, and, as in
   VS Code, a click on an edge or a node to where it is written (`cadastre/source`);
-- the Mermaid diagrams of the site (sequences), drawn after the page is loaded;
+- the sequence diagrams of the site (`render sequence`), see below;
 - a minimap of the whole drawing when zoomed in; the URL of the page keeping the zoom and the
   position (`#zoom=2,x,y`); the search of the site centering a node in the drawing.
+
+### The sequence diagrams of the site
+
+A process drawn as a sequence on the site has neither the buttons nor Ctrl + wheel of the other
+views: a long process gets small and cannot be read, nor moved around. Its figure
+(`<figure class="diagram" data-links><pre class="mermaid">`, `site.rs`) is drawn by Mermaid in the
+browser, after `site.js` has attached the zoom to the figures already holding an SVG (and to those
+drawn from DOT, once drawn): nothing attaches it to the sequence once Mermaid is done.
+
+Wanted: the same zoom as the other diagrams (buttons, Ctrl + wheel, drag, full screen, print of the
+whole drawing), the links of the participants still opening their page.
+
+Ideas and open questions:
+
+- in `MERMAID_SCRIPT`, after `mermaid.run` and the links of the participants, call
+  `cadastreZoom.attach(figure, { language })` on each figure, as `site.js` does
+  (`zoom.js` is already loaded by every page, before it);
+- the SVG of Mermaid has a `viewBox` but a `max-width` in its `style` and `width="100%"`:
+  `.cz-box > svg` sets `max-width: none`, check that the inline style does not win, and that the
+  height given by `attach` (the fitted drawing, at most 80 % of the window) suits a sequence,
+  tall rather than wide;
+- the participants in `<a>`: a drag starting on one should not open it (as for the links of the
+  SVG of Graphviz);
+- the bubbles and the lighting of a node with its edges read the classes of Graphviz (`g.node`,
+  `g.edge`, `<title>`): a sequence has none, so no bubble nor lighting, unless the messages are
+  given the same marks (`rect.actor`, `.messageText`): to decide, or left out at first;
+- the same in the composer of the playground (`web/compose.js`, `format === "sequence"`) and in the
+  VS Code preview, if they do not zoom it already;
+- dark theme: the background of `:fullscreen` (`Canvas`) against the `dark` theme of Mermaid.
 
 ## Edges drawn after the layout: where they go
 
